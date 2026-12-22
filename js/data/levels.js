@@ -97,14 +97,20 @@ export const LEVEL_CONFIGS = [
   },
   {
     level: 4,
-    name: "Dusk Lantern",
+    name: "The Cracking Pavilion",
     subtitle: "Bridge of Six Spools",
-    objective: "Bridge the Terrace from I to VI across the Lotus Hub.",
-    spoolCapacity: 1080,
+    objective: "[ADVANCED] Beat the cracking stones & fast shadow across the bridge.",
+    spoolCapacity: 780,
+    shadowHazard: { delay: 2.2, speed: 0.85 },
     targetPattern: ["n1", "n2", "n6", "n4", "n7"],
     hazards: [
-      { x: 0.36, y: 0.5, r: 12 },
-      { x: 0.64, y: 0.5, r: 12 },
+      { x: 0.36, y: 0.5, r: 13, kind: "stone" },
+      { x: 0.64, y: 0.5, r: 13, kind: "stone" },
+      { x: 0.5, y: 0.16, r: 11, kind: "stone" },
+    ],
+    movingHazards: [
+      { x1: 0.24, y1: 0.36, x2: 0.44, y2: 0.64, r: 12, speed: 0.9 },
+      { x1: 0.56, y1: 0.64, x2: 0.76, y2: 0.36, r: 12, speed: 0.95 },
     ],
     nodes: [
       { id: "n1", x: 0.16, y: 0.5, type: "anchor", label: "I" },
