@@ -79,9 +79,12 @@ export class JadeBobbin {
       px: this.x + this.innerPadX + n.x * areaW,
       py: this.y + this.innerPadY + n.y * areaH,
       radius: n.type === "lotus" ? 24 : n.type === "anchor" || n.type === "seal" ? 22 : 19,
+      angle: 0,
+      angularVel: 0,
     }));
 
     this.nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
+    this.segmentProgress = new Map();
     this.edges = cfg.edges.map(([a, b]) => ({ a, b, key: this._edgeKey(a, b) }));
     this.targetPattern = cfg.targetPattern ? [...cfg.targetPattern] : [];
     this.targetEdges = new Set();
@@ -97,6 +100,11 @@ export class JadeBobbin {
     const anchor = this.nodes.find((n) => n.type === "anchor") || this.nodes[0];
     this.sequence = anchor ? [anchor.id] : [];
     this.woundEdges = new Set();
+    this.segmentProgress = new Map();
+    for (const n of this.nodes) {
+      n.angle = 0;
+      n.angularVel = 0;
+    }
     this.focusedNodeId = null;
     this.completed = false;
     this.spoolDepleted = false;
@@ -180,6 +188,22 @@ export class JadeBobbin {
     if (this.lastSuccessFlash > 0) {
       this.lastSuccessFlash = Math.max(0, this.lastSuccessFlash - dt * 2.5);
     }
+
+    // Smooth bobbin node rotation with angular damping
+    const damping = Math.exp(-3.4 * dt);
+    for (const n of this.nodes) {
+      n.angle += n.angularVel * dt;
+      n.angularVel *= damping;
+      if (Math.abs(n.angularVel) < 0.005) n.angularVel = 0;
+    }
+
+    // Animate newly wound thread segments smoothly to full tension
+    const windSpeed = 4.2 - this.tension * 1.1; // tighter tension feels heavier
+    for (const [key, prog] of this.segmentProgress.entries()) {
+      if (prog < 1) {
+        this.segmentProgress.set(key, Math.min(1, prog + windSpeed * dt));
+      }
+    }
   }
 
   getAdjacentCandidateIds() {
@@ -255,8 +279,14 @@ export class JadeBobbin {
 
     const key = this._edgeKey(currentId, hit.id);
     this.woundEdges.add(key);
+    this.segmentProgress.set(key, 0);
     this.sequence.push(hit.id);
     this._recalculateMetrics();
+
+    // Impart smooth rotational impulse to both connected bobbin nodes
+    const fromNode = this.nodeMap.get(currentId);
+    if (fromNode) fromNode.angularVel += 4.2;
+    hit.angularVel += 5.4;
 
     const isCorrectEdge = this.targetEdges.has(key);
     if (isCorrectEdge) {
@@ -546,6 +576,20 @@ export class JadeBobbin {
       const b = this.nodeMap.get(this.sequence[i]);
       const key = this._edgeKey(a.id, b.id);
       const isCorrect = this.targetEdges.has(key);
+      const prog = this.segmentProgress.get(key) ?? 1;
+      const eased = 1 - Math.pow(1 - prog, 3);
+      const ex = a.px + (b.px - a.px) * eased;
+      const ey = a.py + (b.py - a.py) * eased;
+
+      // Subtle tension-based tautness vibration near the midpoint
+      const dx = ex - a.px;
+      const dy = ey - a.py;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const vibAmp = highTension ? Math.sin(elapsed * 28 + i) * 1.15 : 0;
+      const mx = (a.px + ex) * 0.5 + nx * vibAmp;
+      const my = (a.py + ey) * 0.5 + ny * vibAmp;
 
       if (isCorrect) {
         // Correct seam: radiant jade-gold glow + solid silk core
@@ -556,7 +600,7 @@ export class JadeBobbin {
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(a.px, a.py);
-        ctx.lineTo(b.px, b.py);
+        ctx.quadraticCurveTo(mx, my, ex, ey);
         ctx.stroke();
 
         ctx.strokeStyle = highTension ? "#ffd28a" : "#f5dc93";
@@ -569,7 +613,7 @@ export class JadeBobbin {
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(a.px, a.py);
-        ctx.lineTo(b.px, b.py);
+        ctx.quadraticCurveTo(mx, my, ex, ey);
         ctx.stroke();
 
         ctx.strokeStyle = "#ff9a9a";
@@ -634,11 +678,25 @@ export class JadeBobbin {
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
+      // Rotating groove ticks showing smooth bobbin spin
+      ctx.save();
+      ctx.rotate(n.angle);
       ctx.strokeStyle = "rgba(18, 48, 38, 0.5)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, n.radius - 6, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.strokeStyle = "rgba(232, 200, 125, 0.55)";
+      ctx.lineWidth = 1.6;
+      for (let t = 0; t < 4; t++) {
+        const a = (t * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (n.radius - 8), Math.sin(a) * (n.radius - 8));
+        ctx.lineTo(Math.cos(a) * (n.radius - 2), Math.sin(a) * (n.radius - 2));
+        ctx.stroke();
+      }
+      ctx.restore();
 
       ctx.fillStyle = n.type === "anchor" ? "#3b2808" : "#102a22";
       if (n.type === "lotus") {
