@@ -13,6 +13,7 @@ export class BootScene {
     this.garden = new GardenEnvironment(width, height);
     this.bobbin = new JadeBobbin(width, height);
     this._prevKeys = new Set();
+    this.levelTimer = 0;
     this.hoveredButton = null;
     this.buttons = [
       { id: "undo", label: "Undo (Z)", x: 32, y: this.height - 84, w: 140, h: 42 },
@@ -23,6 +24,10 @@ export class BootScene {
   update(dt, elapsed, input) {
     this.garden.update(dt, elapsed);
     this.bobbin.update(dt);
+
+    if (this.bobbin.gameState === "playing") {
+      this.levelTimer += dt;
+    }
 
     if (input) {
       for (let lvl = 1; lvl <= CONFIG.LEVEL_THEMES.length; lvl++) {
@@ -70,6 +75,14 @@ export class BootScene {
     if (this.garden.theme.id === levelNumber) return;
     this.garden.setLevel(levelNumber);
     this.bobbin.loadLevel(levelNumber);
+    this.levelTimer = 0;
+  }
+
+  _formatTime(seconds) {
+    const s = Math.floor(seconds);
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
 
   _hitButton(x, y) {
@@ -271,27 +284,48 @@ export class BootScene {
   _renderTopHud(ctx) {
     const theme = this.garden.theme;
     const cfg = this.bobbin.config;
+    const barW = 896;
+    const barX = (this.width - barW) / 2;
 
     ctx.save();
-    ctx.fillStyle = "rgba(12, 28, 23, 0.68)";
+    ctx.fillStyle = "rgba(12, 28, 23, 0.76)";
     ctx.beginPath();
-    ctx.roundRect(this.width / 2 - 265, 16, 530, 52, 12);
+    ctx.roundRect(barX, 16, barW, 54, 12);
     ctx.fill();
-    ctx.strokeStyle = "rgba(232, 200, 125, 0.48)";
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = this.bobbin.completed
+      ? "rgba(245, 216, 140, 0.85)"
+      : this.bobbin.spoolDepleted
+      ? "rgba(255, 138, 138, 0.75)"
+      : "rgba(232, 200, 125, 0.48)";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    ctx.textAlign = "center";
+    // Left: Title & Level
+    ctx.textAlign = "left";
     ctx.fillStyle = CONFIG.COLORS.textPrimary;
-    ctx.font = '600 19px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(`JADE BOBBIN  •  Level ${theme.id}: ${theme.name}`, this.width / 2, 39);
+    ctx.font = '600 18px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`JADE BOBBIN  •  Lv.${theme.id} ${theme.name}`, barX + 18, 39);
 
     ctx.fillStyle = CONFIG.COLORS.gold;
-    ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '400 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${cfg.objective}  •  Click nodes or Arrows+Space • Z Undo • R Reset`, barX + 18, 57);
+
+    // Right: Timer pill & Seam progress pill
+    ctx.textAlign = "right";
+    ctx.fillStyle = CONFIG.COLORS.textMuted;
+    ctx.font = '600 10.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("TIMER", barX + barW - 110, 32);
+    ctx.fillText("SEAMS", barX + barW - 20, 32);
+
+    ctx.fillStyle = this.bobbin.completed ? "#f5d88c" : CONFIG.COLORS.textPrimary;
+    ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(this._formatTime(this.levelTimer), barX + barW - 110, 52);
+
+    ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : "#8ef0c9";
     ctx.fillText(
-      `${cfg.objective}  •  Keys 1–5 Level  •  Z Undo  •  R Reset`,
-      this.width / 2,
-      58
+      `${this.bobbin.correctCount}/${this.bobbin.targetEdges.size}`,
+      barX + barW - 20,
+      52
     );
     ctx.restore();
   }
