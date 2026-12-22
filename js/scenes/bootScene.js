@@ -1,120 +1,76 @@
 import { CONFIG } from "../config.js";
 import { GardenEnvironment } from "../world/gardenEnvironment.js";
+import { JadeBobbin } from "../entities/jadeBobbin.js";
 
 /**
- * Initial scene displaying the Imperial Terrace Garden environment
- * and the Jade Bobbin title emblem. Press keys 1–5 to preview each level theme.
+ * Main scene combining the Imperial Terrace Garden environment
+ * with the interactive Jade-Tablet Bobbin assembly across all 5 levels.
  */
 export class BootScene {
   constructor(width, height) {
     this.width = width;
     this.height = height;
-    this.angle = 0;
     this.garden = new GardenEnvironment(width, height);
+    this.bobbin = new JadeBobbin(width, height);
   }
 
-  update(dt, _elapsed, input) {
-    this.angle += dt * 0.9;
-    this.garden.update(dt, this.angle);
+  update(dt, elapsed, input) {
+    this.garden.update(dt, elapsed);
 
     if (input) {
       for (let lvl = 1; lvl <= CONFIG.LEVEL_THEMES.length; lvl++) {
         if (input.isDown(`Digit${lvl}`)) {
-          this.garden.setLevel(lvl);
+          this.setLevel(lvl);
         }
       }
     }
   }
 
-  render(ctx, elapsed) {
-    // 1. Imperial Terrace Garden background
-    this.garden.render(ctx, elapsed);
-
-    const cx = this.width / 2;
-    const cy = this.height / 2 - 22;
-    const bobOffset = Math.sin(elapsed * 2.1) * 6;
-
-    // 2. Soft jade backdrop behind the emblem for readability
-    ctx.save();
-    ctx.fillStyle = "rgba(14, 30, 25, 0.42)";
-    this._roundRect(ctx, cx - 230, cy - 72, 460, 210, 18);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(142, 240, 201, 0.38)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Animated Jade Bobbin emblem
-    ctx.save();
-    ctx.translate(cx, cy - 8 + bobOffset);
-    ctx.rotate(Math.sin(this.angle) * 0.1);
-
-    const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 62);
-    glow.addColorStop(0, "rgba(142, 240, 201, 0.32)");
-    glow.addColorStop(1, "rgba(142, 240, 201, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, 62, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = CONFIG.COLORS.jadeMid;
-    ctx.fillRect(-24, -22, 48, 44);
-
-    ctx.strokeStyle = CONFIG.COLORS.jadeDark;
-    ctx.lineWidth = 2;
-    for (let y = -14; y <= 14; y += 7) {
-      ctx.beginPath();
-      ctx.moveTo(-24, y);
-      ctx.lineTo(24, y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = CONFIG.COLORS.jadeLight;
-    ctx.strokeStyle = CONFIG.COLORS.gold;
-    ctx.lineWidth = 2;
-
-    this._roundRect(ctx, -34, -32, 68, 12, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    this._roundRect(ctx, -34, 20, 68, 12, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // 4. Title & current garden theme indicator
-    const theme = this.garden.theme;
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = CONFIG.COLORS.textPrimary;
-    ctx.font = '600 40px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(CONFIG.TITLE.toUpperCase(), cx, cy + 72);
-
-    ctx.fillStyle = CONFIG.COLORS.gold;
-    ctx.font = '500 15px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(
-      `Imperial Terrace Garden  •  Level ${theme.id}: ${theme.name}`,
-      cx,
-      cy + 100
-    );
-
-    ctx.fillStyle = CONFIG.COLORS.textMuted;
-    ctx.font = '400 13px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("Press 1–5 to preview all five level atmospheres", cx, cy + 122);
-    ctx.restore();
+  setLevel(levelNumber) {
+    if (this.garden.theme.id === levelNumber) return;
+    this.garden.setLevel(levelNumber);
+    this.bobbin.loadLevel(levelNumber);
   }
 
-  _roundRect(ctx, x, y, w, h, r) {
+  handlePointerMove(x, y) {
+    this.bobbin.handlePointerMove(x, y);
+  }
+
+  handlePointerDown(x, y) {
+    this.bobbin.handlePointerDown(x, y);
+  }
+
+  render(ctx, elapsed) {
+    // 1. Imperial Terrace Garden backdrop
+    this.garden.render(ctx, elapsed);
+
+    // 2. Jade-Tablet Bobbin assembly
+    this.bobbin.render(ctx, elapsed);
+
+    // 3. Compact top HUD header
+    const theme = this.garden.theme;
+    const cfg = this.bobbin.config;
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 28, 23, 0.62)";
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
+    ctx.roundRect(this.width / 2 - 230, 18, 460, 54, 12);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(232, 200, 125, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.COLORS.textPrimary;
+    ctx.font = '600 20px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`JADE BOBBIN  •  Level ${theme.id}: ${theme.name}`, this.width / 2, 43);
+
+    ctx.fillStyle = CONFIG.COLORS.gold;
+    ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      `${cfg.subtitle}  •  Click nodes to wind thread  •  Keys 1–5 switch level`,
+      this.width / 2,
+      62
+    );
+    ctx.restore();
   }
 }
