@@ -36,6 +36,10 @@ export class JadeBobbin {
     this.usedThread = 0;
     this.tension = 0; // 0..1
     this.completed = false;
+    this.spoolDepleted = false;
+    this.efficiencyStars = 0;
+    this.efficiencyBonus = 0;
+    this.totalScore = 0;
 
     this.feedbackText = "";
     this.feedbackColor = "#8ef0c9";
@@ -93,8 +97,11 @@ export class JadeBobbin {
     this.sequence = anchor ? [anchor.id] : [];
     this.woundEdges = new Set();
     this.completed = false;
+    this.spoolDepleted = false;
+    this.efficiencyStars = 0;
+    this.efficiencyBonus = 0;
     this._recalculateMetrics();
-    this._setFeedback("Begin winding from the gold anchor node.", "#8ef0c9", 2.8);
+    this._setFeedback("Spool reset. Begin winding from the gold anchor node.", "#8ef0c9", 2.8);
   }
 
   undoLastSegment() {
@@ -106,8 +113,9 @@ export class JadeBobbin {
     const prev = this.sequence[this.sequence.length - 1];
     this.woundEdges.delete(this._edgeKey(prev, last));
     this.completed = false;
+    this.spoolDepleted = false;
     this._recalculateMetrics();
-    this._setFeedback("Unwound last thread segment.", "#8ef0c9", 1.4);
+    this._setFeedback("Unwound last segment — thread returned to spool.", "#8ef0c9", 1.6);
   }
 
   _edgeKey(a, b) {
@@ -219,10 +227,29 @@ export class JadeBobbin {
       this.incorrectCount === 0
     ) {
       this.completed = true;
+      // Efficiency reward based on remaining spool thread
+      if (this.spoolRatio >= 0.35) {
+        this.efficiencyStars = 3;
+        this.efficiencyBonus = 300;
+      } else if (this.spoolRatio >= 0.18) {
+        this.efficiencyStars = 2;
+        this.efficiencyBonus = 180;
+      } else {
+        this.efficiencyStars = 1;
+        this.efficiencyBonus = 100;
+      }
+      this.totalScore += this.efficiencyBonus;
       this._setFeedback(
-        "Seam pattern matched! Press Enter for next level.",
+        `Matched! ${"★".repeat(this.efficiencyStars)} +${this.efficiencyBonus} efficiency bonus • Enter for next`,
         "#f5d88c",
         6.0
+      );
+    } else if (this._checkSpoolDepleted()) {
+      this.spoolDepleted = true;
+      this._setFeedback(
+        "Spool empty! No thread left for next move — press Z or R.",
+        "#ff9a9a",
+        5.0
       );
     } else if (!isCorrectEdge) {
       this._setFeedback(
@@ -239,9 +266,26 @@ export class JadeBobbin {
     }
   }
 
+  _checkSpoolDepleted() {
+    const activeId = this.activeNodeId;
+    if (!activeId) return true;
+    const candidates = this.edges.filter(
+      (e) =>
+        (e.a === activeId || e.b === activeId) && !this.woundEdges.has(e.key)
+    );
+    if (candidates.length === 0) return false;
+    return candidates.every((e) => {
+      const other = e.a === activeId ? e.b : e.a;
+      return this._segmentLength(activeId, other) > this.remainingThread + 0.01;
+    });
+  }
+
   _validateConnection(fromId, toId) {
     if (this.completed) {
       return { valid: false, reason: "Pattern complete. Press R to rewind or 1–5 for next level." };
+    }
+    if (this.spoolDepleted) {
+      return { valid: false, reason: "Spool empty! Press Z to unwind or R to restart level." };
     }
 
     const key = this._edgeKey(fromId, toId);

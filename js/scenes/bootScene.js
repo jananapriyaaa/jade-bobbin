@@ -184,13 +184,23 @@ export class BootScene {
 
     // Match counter
     const totalSeams = this.bobbin.targetEdges.size;
-    ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : "#8ef0c9";
-    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(
-      `Matched: ${this.bobbin.correctCount}/${totalSeams} seams`,
-      x + w / 2,
-      y + h - 12
-    );
+    if (this.bobbin.completed) {
+      ctx.fillStyle = "#f5d88c";
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `${"★".repeat(this.bobbin.efficiencyStars)}${"☆".repeat(3 - this.bobbin.efficiencyStars)}  +${this.bobbin.efficiencyBonus} pts`,
+        x + w / 2,
+        y + h - 12
+      );
+    } else {
+      ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : "#8ef0c9";
+      ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `Matched: ${this.bobbin.correctCount}/${totalSeams} seams`,
+        x + w / 2,
+        y + h - 12
+      );
+    }
 
     ctx.restore();
   }
@@ -229,6 +239,8 @@ export class BootScene {
     const px = this.bobbin.x;
     const py = this.height - panelH - 18;
 
+    const spoolRem = Math.round(this.bobbin.remainingThread);
+    const spoolCap = Math.round(this.bobbin.spoolCapacity);
     const spoolPct = Math.round(this.bobbin.spoolRatio * 100);
     const tensionPct = Math.round(this.bobbin.tension * 100);
     const highTension = this.bobbin.tension > 0.72;
@@ -238,17 +250,28 @@ export class BootScene {
     ctx.beginPath();
     ctx.roundRect(px, py, panelW, panelH, 12);
     ctx.fill();
-    ctx.strokeStyle = "rgba(142, 240, 201, 0.35)";
+    ctx.strokeStyle = this.bobbin.spoolDepleted
+      ? "rgba(255, 138, 138, 0.65)"
+      : "rgba(142, 240, 201, 0.35)";
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    this._drawMeter(ctx, px + 22, py + 16, 175, "SPOOL", `${spoolPct}%`, this.bobbin.spoolRatio, "#6be3b5");
+    this._drawMeter(
+      ctx,
+      px + 22,
+      py + 16,
+      195,
+      "SPOOL",
+      `${spoolRem}/${spoolCap} (${spoolPct}%)`,
+      this.bobbin.spoolRatio,
+      this.bobbin.spoolDepleted ? "#ff9a9a" : "#6be3b5"
+    );
 
     this._drawMeter(
       ctx,
-      px + 222,
+      px + 236,
       py + 16,
-      175,
+      165,
       "TENSION",
       `${tensionPct}%`,
       this.bobbin.tension,
@@ -258,14 +281,10 @@ export class BootScene {
     ctx.textAlign = "right";
     ctx.fillStyle = CONFIG.COLORS.textMuted;
     ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("SEAMS", px + panelW - 22, py + 24);
-    ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : CONFIG.COLORS.textPrimary;
+    ctx.fillText("SCORE", px + panelW - 22, py + 24);
+    ctx.fillStyle = CONFIG.COLORS.gold;
     ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(
-      `${this.bobbin.correctCount}/${this.bobbin.targetEdges.size}`,
-      px + panelW - 22,
-      py + 43
-    );
+    ctx.fillText(`${this.bobbin.totalScore}`, px + panelW - 22, py + 43);
 
     if (this.bobbin.feedbackText) {
       ctx.textAlign = "center";
