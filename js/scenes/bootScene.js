@@ -18,19 +18,32 @@ export class BootScene {
     this._wasCompleted = false;
     this._prevKeys = new Set();
     this.levelTimer = 0;
+    this.screenMode = "menu"; // "menu" | "playing" | "paused"
     this.unlockedLevel = Number(sessionStorage.getItem("jb_unlocked") || 1);
     this.levelScores = JSON.parse(sessionStorage.getItem("jb_scores") || "{}");
     this.hoveredButton = null;
     this.buttons = [
-      { id: "undo", label: "Undo (Z)", x: 32, y: this.height - 84, w: 140, h: 42 },
-      { id: "reset", label: "Reset (R)", x: 188, y: this.height - 84, w: 140, h: 42 },
+      { id: "undo", label: "Undo (Z)", x: 32, y: this.height - 84, w: 94, h: 40 },
+      { id: "reset", label: "Reset (R)", x: 134, y: this.height - 84, w: 94, h: 40 },
+      { id: "menu", label: "Menu", x: 236, y: this.height - 84, w: 92, h: 40 },
     ];
   }
 
   update(dt, elapsed, input) {
     this.garden.update(dt, elapsed);
-    this.bobbin.update(dt);
     this.audio.update(dt);
+
+    if (input) {
+      this._handleEdgeKey(input, "KeyM", () => this.audio.toggleMute());
+      this._handleEdgeKey(input, "KeyP", () => this._togglePause());
+      this._handleEdgeKey(input, "Escape", () => this._togglePause());
+    }
+
+    if (this.screenMode !== "playing") {
+      return;
+    }
+
+    this.bobbin.update(dt);
 
     // Trigger celebratory jade-gold particle burst on level completion
     if (this.bobbin.completed && !this._wasCompleted) {
@@ -124,7 +137,20 @@ export class BootScene {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
 
+  _togglePause() {
+    if (this.screenMode === "playing") this.screenMode = "paused";
+    else if (this.screenMode === "paused") this.screenMode = "playing";
+  }
+
+  _startLevel(levelNumber) {
+    this.garden.setLevel(levelNumber);
+    this.bobbin.loadLevel(levelNumber);
+    this.levelTimer = 0;
+    this.screenMode = "playing";
+  }
+
   _hitButton(x, y) {
+    if (this.screenMode !== "playing") return null;
     for (const b of this.buttons) {
       if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
         return b;
@@ -145,6 +171,40 @@ export class BootScene {
 
   handlePointerDown(x, y) {
     this.audio.unlock();
+
+    // Main Menu clicks (Play + Level Select 1–5)
+    if (this.screenMode === "menu") {
+      const cx = this.width / 2;
+      if (x >= cx - 105 && x <= cx + 105 && y >= 278 && y <= 326) {
+        this._startLevel(Math.min(this.unlockedLevel, 5));
+        this.audio.playWind();
+        return;
+      }
+      for (let i = 0; i < 5; i++) {
+        const bx = cx - 190 + i * 78;
+        const by = 362;
+        if (x >= bx && x <= bx + 66 && y >= by && y <= by + 44) {
+          this._startLevel(i + 1);
+          this.audio.playWind();
+          return;
+        }
+      }
+      return;
+    }
+
+    // Pause Menu clicks
+    if (this.screenMode === "paused") {
+      const cx = this.width / 2;
+      if (x >= cx - 95 && x <= cx + 95 && y >= 256 && y <= 298) {
+        this.screenMode = "playing";
+      } else if (x >= cx - 95 && x <= cx + 95 && y >= 310 && y <= 352) {
+        this._startLevel(this.garden.theme.id);
+      } else if (x >= cx - 95 && x <= cx + 95 && y >= 364 && y <= 406) {
+        this.screenMode = "menu";
+      }
+      return;
+    }
+
     const btn = this._hitButton(x, y);
     if (btn) {
       if (btn.id === "undo") {
@@ -152,6 +212,10 @@ export class BootScene {
         this.audio.playUndo();
       } else if (btn.id === "reset") {
         this.bobbin.resetWinding();
+        this.levelTimer = 0;
+        this.audio.playUndo();
+      } else if (btn.id === "menu") {
+        this.screenMode = "menu";
         this.audio.playUndo();
       }
       return;
@@ -182,6 +246,12 @@ export class BootScene {
 
   render(ctx, elapsed) {
     this.garden.render(ctx, elapsed);
+
+    if (this.screenMode === "menu") {
+      this._renderMainMenu(ctx, elapsed);
+      return;
+    }
+
     this._renderReferenceCard(ctx, elapsed);
     this.bobbin.render(ctx, elapsed);
     this._renderTutorialCallout(ctx, elapsed);
@@ -189,7 +259,166 @@ export class BootScene {
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
     this._renderParticles(ctx);
-    this._renderFinalVictory(ctx, elapsed);
+
+    if (this.screenMode === "paused") {
+      this._renderPauseOverlay(ctx);
+    } else if (this.bobbin.gameState === "failed_spool" || this.bobbin.gameState === "failed_shadow") {
+      this._renderLoseOverlay(ctx);
+    } else if (this.bobbin.completed && !this.bobbin.config.isFinal) {
+      this._renderLevelVictoryOverlay(ctx);
+    } else {
+      this._renderFinalVictory(ctx, elapsed);
+    }
+  }
+
+  _renderMainMenu(ctx, elapsed) {
+    const cx = this.width / 2;
+    const pulse = 0.85 + Math.sin(elapsed * 2.2) * 0.15;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 22, 18, 0.72)";
+    ctx.beginPath();
+    ctx.roundRect(cx - 260, 128, 520, 316, 22);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(232, 200, 125, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8ef0c9";
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("IMPERIAL TERRACE PUZZLE", cx, 174);
+
+    ctx.fillStyle = "#eefaf4";
+    ctx.font = '700 44px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("JADE BOBBIN", cx, 226);
+
+    ctx.fillStyle = "rgba(238, 250, 244, 0.76)";
+    ctx.font = '400 13.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("Wind silk thread across five imperial garden sanctuaries", cx, 256);
+
+    // Play Button
+    ctx.fillStyle = `rgba(62, 180, 137, ${0.88 + 0.12 * pulse})`;
+    ctx.beginPath();
+    ctx.roundRect(cx - 105, 278, 210, 48, 12);
+    ctx.fill();
+    ctx.strokeStyle = "#f5d88c";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#092119";
+    ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("PLAY", cx, 309);
+
+    // Level Select Label
+    ctx.fillStyle = CONFIG.COLORS.gold;
+    ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("SELECT LEVEL", cx, 350);
+
+    for (let i = 0; i < 5; i++) {
+      const lvl = i + 1;
+      const bx = cx - 190 + i * 78;
+      const by = 362;
+      const done = this.levelScores[lvl] !== undefined;
+      ctx.fillStyle = done ? "rgba(42, 108, 86, 0.92)" : "rgba(18, 44, 36, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 66, 44, 10);
+      ctx.fill();
+      ctx.strokeStyle = done ? "#f5d88c" : "rgba(142, 240, 201, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#eefaf4";
+      ctx.font = '700 15px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${lvl}`, bx + 33, by + 23);
+      ctx.fillStyle = done ? "#f5d88c" : "rgba(238, 250, 244, 0.55)";
+      ctx.font = '500 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(done ? "DONE" : "PLAY", bx + 33, by + 36);
+    }
+    ctx.restore();
+  }
+
+  _renderPauseOverlay(ctx) {
+    const cx = this.width / 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 18, 14, 0.72)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    ctx.fillStyle = "rgba(12, 34, 27, 0.95)";
+    ctx.strokeStyle = "#f5d88c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 160, 182, 320, 250, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#eefaf4";
+    ctx.font = '700 26px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("PAUSED", cx, 228);
+
+    const items = [
+      { label: "Resume (P)", y: 256 },
+      { label: "Restart Level (R)", y: 310 },
+      { label: "Main Menu", y: 364 },
+    ];
+    for (const item of items) {
+      ctx.fillStyle = "rgba(32, 86, 68, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 95, item.y, 190, 42, 10);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(142, 240, 201, 0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = "#eefaf4";
+      ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(item.label, cx, item.y + 26);
+    }
+    ctx.restore();
+  }
+
+  _renderLevelVictoryOverlay(ctx) {
+    const cx = this.width / 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 34, 27, 0.9)";
+    ctx.strokeStyle = "#f5d88c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 190, 18, 380, 50, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f5d88c";
+    ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      `Level ${this.garden.theme.id} Complete!  +${this.bobbin.levelScore || this.bobbin.efficiencyBonus} pts  •  Press Enter`,
+      cx,
+      48
+    );
+    ctx.restore();
+  }
+
+  _renderLoseOverlay(ctx) {
+    const cx = this.width / 2;
+    const reason =
+      this.bobbin.gameState === "failed_shadow"
+        ? "Shadow Caught the Bobbin"
+        : "Thread Spool Empty";
+
+    ctx.save();
+    ctx.fillStyle = "rgba(42, 14, 18, 0.9)";
+    ctx.strokeStyle = "#ff9a9a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 210, 18, 420, 50, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffb8b8";
+    ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${reason}  •  Press R to Restart`, cx, 48);
+    ctx.restore();
   }
 
   _renderParticles(ctx) {
