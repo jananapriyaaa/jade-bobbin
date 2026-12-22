@@ -3,8 +3,8 @@ import { GardenEnvironment } from "../world/gardenEnvironment.js";
 import { JadeBobbin } from "../entities/jadeBobbin.js";
 
 /**
- * Main scene combining the Imperial Terrace Garden environment
- * with the interactive Jade-Tablet Bobbin assembly and winding HUD.
+ * Main scene combining the Imperial Terrace Garden environment,
+ * the interactive Jade-Tablet Bobbin assembly, and the Pattern Reference Card.
  */
 export class BootScene {
   constructor(width, height) {
@@ -29,6 +29,12 @@ export class BootScene {
       this._handleEdgeKey(input, "KeyR", () => this.bobbin.resetWinding());
       this._handleEdgeKey(input, "KeyZ", () => this.bobbin.undoLastSegment());
       this._handleEdgeKey(input, "Backspace", () => this.bobbin.undoLastSegment());
+      this._handleEdgeKey(input, "Enter", () => {
+        if (this.bobbin.completed) {
+          const next = (this.garden.theme.id % CONFIG.LEVEL_THEMES.length) + 1;
+          this.setLevel(next);
+        }
+      });
     }
   }
 
@@ -56,9 +62,137 @@ export class BootScene {
 
   render(ctx, elapsed) {
     this.garden.render(ctx, elapsed);
+    this._renderReferenceCard(ctx, elapsed);
     this.bobbin.render(ctx, elapsed);
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
+  }
+
+  _renderReferenceCard(ctx, elapsed) {
+    const cfg = this.bobbin.config;
+    const x = 32;
+    const y = this.bobbin.y;
+    const w = 296;
+    const h = 300;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 30, 24, 0.78)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 18);
+    ctx.fill();
+    ctx.strokeStyle = this.bobbin.completed
+      ? "rgba(245, 216, 140, 0.9)"
+      : "rgba(232, 200, 125, 0.45)";
+    ctx.lineWidth = this.bobbin.completed ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // Header
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.COLORS.gold;
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("TARGET SEAM PATTERN", x + w / 2, y + 28);
+
+    ctx.fillStyle = CONFIG.COLORS.textPrimary;
+    ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(cfg.subtitle, x + w / 2, y + 48);
+
+    // Mini tablet diagram area
+    const mx = x + 26;
+    const my = y + 66;
+    const mw = w - 52;
+    const mh = 172;
+
+    ctx.fillStyle = "rgba(20, 56, 45, 0.92)";
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 12);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(142, 240, 201, 0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const pos = new Map();
+    for (const n of cfg.nodes) {
+      pos.set(n.id, {
+        px: mx + 22 + n.x * (mw - 44),
+        py: my + 22 + n.y * (mh - 44),
+        type: n.type,
+        label: n.label,
+      });
+    }
+
+    // Faint background channels
+    ctx.strokeStyle = "rgba(142, 240, 201, 0.14)";
+    ctx.lineWidth = 2;
+    for (const [aId, bId] of cfg.edges) {
+      const a = pos.get(aId);
+      const b = pos.get(bId);
+      if (!a || !b) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.px, a.py);
+      ctx.lineTo(b.px, b.py);
+      ctx.stroke();
+    }
+
+    // Highlighted required pattern
+    const pat = cfg.targetPattern || [];
+    if (pat.length >= 2) {
+      const glow = 0.72 + Math.sin(elapsed * 2.5) * 0.22;
+      ctx.strokeStyle = `rgba(142, 240, 201, ${0.42 * glow})`;
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      pat.forEach((id, i) => {
+        const p = pos.get(id);
+        if (i === 0) ctx.moveTo(p.px, p.py);
+        else ctx.lineTo(p.px, p.py);
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f5dc93";
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+    }
+
+    // Mini nodes
+    for (const [, p] of pos) {
+      const inTarget = pat.includes(p.id);
+      ctx.fillStyle =
+        p.type === "anchor"
+          ? "#f2cb72"
+          : p.type === "seal"
+          ? "#e38ea5"
+          : inTarget
+          ? "#8ef0c9"
+          : "#3e7863";
+      ctx.beginPath();
+      ctx.arc(p.px, p.py, p.type === "anchor" || p.type === "seal" ? 9 : 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Objective footer text
+    ctx.textAlign = "center";
+    ctx.fillStyle = this.bobbin.completed ? "#f5d88c" : CONFIG.COLORS.textMuted;
+    ctx.font = '500 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      this.bobbin.completed
+        ? "Seal Completed! Press Enter for next level."
+        : cfg.objective,
+      x + w / 2,
+      y + h - 30
+    );
+
+    // Match counter
+    const totalSeams = this.bobbin.targetEdges.size;
+    ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : "#8ef0c9";
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      `Matched: ${this.bobbin.correctCount}/${totalSeams} seams`,
+      x + w / 2,
+      y + h - 12
+    );
+
+    ctx.restore();
   }
 
   _renderTopHud(ctx) {
@@ -68,7 +202,7 @@ export class BootScene {
     ctx.save();
     ctx.fillStyle = "rgba(12, 28, 23, 0.68)";
     ctx.beginPath();
-    ctx.roundRect(this.width / 2 - 245, 16, 490, 52, 12);
+    ctx.roundRect(this.width / 2 - 265, 16, 530, 52, 12);
     ctx.fill();
     ctx.strokeStyle = "rgba(232, 200, 125, 0.48)";
     ctx.lineWidth = 1.2;
@@ -82,7 +216,7 @@ export class BootScene {
     ctx.fillStyle = CONFIG.COLORS.gold;
     ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      `${cfg.subtitle}  •  Keys 1–5 Level  •  Z Undo  •  R Reset`,
+      `${cfg.objective}  •  Keys 1–5 Level  •  Z Undo  •  R Reset`,
       this.width / 2,
       58
     );
@@ -92,7 +226,7 @@ export class BootScene {
   _renderBottomHud(ctx) {
     const panelW = 560;
     const panelH = 66;
-    const px = (this.width - panelW) / 2;
+    const px = this.bobbin.x;
     const py = this.height - panelH - 18;
 
     const spoolPct = Math.round(this.bobbin.spoolRatio * 100);
@@ -108,10 +242,8 @@ export class BootScene {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Spool meter
     this._drawMeter(ctx, px + 22, py + 16, 175, "SPOOL", `${spoolPct}%`, this.bobbin.spoolRatio, "#6be3b5");
 
-    // Tension meter
     this._drawMeter(
       ctx,
       px + 222,
@@ -123,21 +255,23 @@ export class BootScene {
       highTension ? "#f5a85c" : "#f2d58a"
     );
 
-    // Sequence count badge
     ctx.textAlign = "right";
     ctx.fillStyle = CONFIG.COLORS.textMuted;
     ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("SEQUENCE", px + panelW - 22, py + 24);
-    ctx.fillStyle = CONFIG.COLORS.textPrimary;
+    ctx.fillText("SEAMS", px + panelW - 22, py + 24);
+    ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : CONFIG.COLORS.textPrimary;
     ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(`${this.bobbin.sequence.length} nodes`, px + panelW - 22, py + 43);
+    ctx.fillText(
+      `${this.bobbin.correctCount}/${this.bobbin.targetEdges.size}`,
+      px + panelW - 22,
+      py + 43
+    );
 
-    // Live feedback status line
     if (this.bobbin.feedbackText) {
       ctx.textAlign = "center";
       ctx.fillStyle = this.bobbin.feedbackColor;
       ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(this.bobbin.feedbackText, this.width / 2, py + panelH - 10);
+      ctx.fillText(this.bobbin.feedbackText, px + panelW / 2, py + panelH - 10);
     }
 
     ctx.restore();

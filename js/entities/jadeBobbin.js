@@ -11,10 +11,10 @@ export class JadeBobbin {
     this.canvasWidth = canvasWidth;
     this.canvasHeight = canvasHeight;
 
-    // Tablet geometry centered cleanly over the terrace garden
+    // Tablet geometry shifted slightly right to make room for the Pattern Reference Card
     this.width = 560;
     this.height = 300;
-    this.x = (canvasWidth - this.width) / 2;
+    this.x = canvasWidth - this.width - 36;
     this.y = (canvasHeight - this.height) / 2 + 8;
 
     this.innerPadX = 48;
@@ -23,8 +23,12 @@ export class JadeBobbin {
     this.levelIndex = 0;
     this.nodes = [];
     this.edges = [];
+    this.targetPattern = [];
+    this.targetEdges = new Set();
     this.sequence = [];
     this.woundEdges = new Set();
+    this.correctCount = 0;
+    this.incorrectCount = 0;
     this.hoveredNodeId = null;
     this.pointer = { x: 0, y: 0, active: false };
 
@@ -36,6 +40,7 @@ export class JadeBobbin {
     this.feedbackText = "";
     this.feedbackColor = "#8ef0c9";
     this.feedbackTimer = 0;
+    this.lastSuccessFlash = 0;
 
     this.loadLevel(1);
   }
@@ -73,6 +78,11 @@ export class JadeBobbin {
 
     this.nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
     this.edges = cfg.edges.map(([a, b]) => ({ a, b, key: this._edgeKey(a, b) }));
+    this.targetPattern = cfg.targetPattern ? [...cfg.targetPattern] : [];
+    this.targetEdges = new Set();
+    for (let i = 1; i < this.targetPattern.length; i++) {
+      this.targetEdges.add(this._edgeKey(this.targetPattern[i - 1], this.targetPattern[i]));
+    }
     this.spoolCapacity = cfg.spoolCapacity || 900;
 
     this.resetWinding();
@@ -136,6 +146,15 @@ export class JadeBobbin {
     this.usedThread = total;
     const usageRatio = this.spoolCapacity > 0 ? total / this.spoolCapacity : 0;
     this.tension = Math.min(1, usageRatio * 0.72 + turnPenalty);
+
+    let correct = 0;
+    let incorrect = 0;
+    for (const key of this.woundEdges) {
+      if (this.targetEdges.has(key)) correct++;
+      else incorrect++;
+    }
+    this.correctCount = correct;
+    this.incorrectCount = incorrect;
   }
 
   _setFeedback(text, color = "#8ef0c9", duration = 2.0) {
@@ -147,6 +166,9 @@ export class JadeBobbin {
   update(dt) {
     if (this.feedbackTimer > 0) {
       this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+    }
+    if (this.lastSuccessFlash > 0) {
+      this.lastSuccessFlash = Math.max(0, this.lastSuccessFlash - dt * 2.5);
     }
   }
 
@@ -186,11 +208,34 @@ export class JadeBobbin {
     this.sequence.push(hit.id);
     this._recalculateMetrics();
 
-    if (hit.type === "seal") {
+    const isCorrectEdge = this.targetEdges.has(key);
+    if (isCorrectEdge) {
+      this.lastSuccessFlash = 1.0;
+    }
+
+    if (
+      this.targetEdges.size > 0 &&
+      this.correctCount === this.targetEdges.size &&
+      this.incorrectCount === 0
+    ) {
       this.completed = true;
-      this._setFeedback("Jade seal reached! Winding sequence complete.", "#f5d88c", 4.0);
+      this._setFeedback(
+        "Seam pattern matched! Press Enter for next level.",
+        "#f5d88c",
+        6.0
+      );
+    } else if (!isCorrectEdge) {
+      this._setFeedback(
+        "Off-pattern seam detected — press Z to unwind.",
+        "#f29494",
+        2.6
+      );
     } else {
-      this._setFeedback(`Wound to ${hit.label} (${this.sequence.length} nodes).`, "#8ef0c9", 1.4);
+      this._setFeedback(
+        `Correct seam! (${this.correctCount}/${this.targetEdges.size} matched)`,
+        "#8ef0c9",
+        1.8
+      );
     }
   }
 
@@ -409,23 +454,44 @@ export class JadeBobbin {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Outer tension aura
-    ctx.strokeStyle = highTension
-      ? `rgba(245, 168, 92, ${0.42 * pulse})`
-      : `rgba(142, 240, 201, ${0.42 * pulse})`;
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    for (let i = 0; i < this.sequence.length; i++) {
-      const n = this.nodeMap.get(this.sequence[i]);
-      if (i === 0) ctx.moveTo(n.px, n.py);
-      else ctx.lineTo(n.px, n.py);
-    }
-    ctx.stroke();
+    for (let i = 1; i < this.sequence.length; i++) {
+      const a = this.nodeMap.get(this.sequence[i - 1]);
+      const b = this.nodeMap.get(this.sequence[i]);
+      const key = this._edgeKey(a.id, b.id);
+      const isCorrect = this.targetEdges.has(key);
 
-    // Taut silk core
-    ctx.strokeStyle = highTension ? "#ffd28a" : "#f5dc93";
-    ctx.lineWidth = highTension ? 4.5 : 4;
-    ctx.stroke();
+      if (isCorrect) {
+        // Correct seam: radiant jade-gold glow + solid silk core
+        ctx.strokeStyle = this.completed
+          ? `rgba(245, 216, 140, ${0.58 * pulse})`
+          : `rgba(142, 240, 201, ${0.46 * pulse})`;
+        ctx.lineWidth = 12 + this.lastSuccessFlash * 4;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+
+        ctx.strokeStyle = highTension ? "#ffd28a" : "#f5dc93";
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+      } else {
+        // Incorrect / off-pattern seam: coral-red warning dash
+        ctx.strokeStyle = "rgba(242, 118, 118, 0.42)";
+        ctx.lineWidth = 11;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ff9a9a";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([7, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
     ctx.restore();
   }
 
