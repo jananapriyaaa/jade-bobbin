@@ -1,6 +1,7 @@
 import { CONFIG } from "../config.js";
 import { GardenEnvironment } from "../world/gardenEnvironment.js";
 import { JadeBobbin } from "../entities/jadeBobbin.js";
+import { AudioEngine } from "../core/audio.js";
 
 /**
  * Main scene combining the Imperial Terrace Garden environment,
@@ -12,6 +13,9 @@ export class BootScene {
     this.height = height;
     this.garden = new GardenEnvironment(width, height);
     this.bobbin = new JadeBobbin(width, height);
+    this.audio = new AudioEngine();
+    this.particles = [];
+    this._wasCompleted = false;
     this._prevKeys = new Set();
     this.levelTimer = 0;
     this.unlockedLevel = Number(sessionStorage.getItem("jb_unlocked") || 1);
@@ -26,6 +30,26 @@ export class BootScene {
   update(dt, elapsed, input) {
     this.garden.update(dt, elapsed);
     this.bobbin.update(dt);
+    this.audio.update(dt);
+
+    // Trigger celebratory jade-gold particle burst on level completion
+    if (this.bobbin.completed && !this._wasCompleted) {
+      this._wasCompleted = true;
+      this.audio.playComplete();
+      this._spawnBurst(this.bobbin.x + this.bobbin.width / 2, this.bobbin.y + this.bobbin.height / 2, 36);
+    } else if (!this.bobbin.completed) {
+      this._wasCompleted = false;
+    }
+
+    // Update celebration particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
 
     if (this.bobbin.gameState === "playing") {
       this.levelTimer += dt;
@@ -46,7 +70,12 @@ export class BootScene {
         }
       }
 
-      this._handleEdgeKey(input, "KeyR", () => this.bobbin.resetWinding());
+      this._handleEdgeKey(input, "KeyM", () => this.audio.toggleMute());
+      this._handleEdgeKey(input, "KeyR", () => {
+        this.audio.unlock();
+        this.bobbin.resetWinding();
+        this.audio.playUndo();
+      });
       this._handleEdgeKey(input, "KeyZ", () => this.bobbin.undoLastSegment());
       this._handleEdgeKey(input, "KeyU", () => this.bobbin.undoLastSegment());
       this._handleEdgeKey(input, "Backspace", () => this.bobbin.undoLastSegment());
@@ -115,13 +144,40 @@ export class BootScene {
   }
 
   handlePointerDown(x, y) {
+    this.audio.unlock();
     const btn = this._hitButton(x, y);
     if (btn) {
-      if (btn.id === "undo") this.bobbin.undoLastSegment();
-      else if (btn.id === "reset") this.bobbin.resetWinding();
+      if (btn.id === "undo") {
+        this.bobbin.undoLastSegment();
+        this.audio.playUndo();
+      } else if (btn.id === "reset") {
+        this.bobbin.resetWinding();
+        this.audio.playUndo();
+      }
       return;
     }
+    const prevMoves = this.bobbin.stats.moves;
+    const prevInvalid = this.bobbin.stats.invalidAttempts;
     this.bobbin.handlePointerDown(x, y);
+    if (this.bobbin.stats.moves > prevMoves) this.audio.playWind();
+    else if (this.bobbin.stats.invalidAttempts > prevInvalid) this.audio.playWarning();
+  }
+
+  _spawnBurst(cx, cy, count = 28) {
+    const colors = ["#8ef0c9", "#f5d88c", "#ffbfd0", "#eefaf4"];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 190;
+      this.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 40,
+        size: 3 + Math.random() * 4,
+        color: colors[i % colors.length],
+        life: 0.7 + Math.random() * 0.65,
+      });
+    }
   }
 
   render(ctx, elapsed) {
@@ -132,7 +188,20 @@ export class BootScene {
     this._renderActionButtons(ctx);
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
+    this._renderParticles(ctx);
     this._renderFinalVictory(ctx, elapsed);
+  }
+
+  _renderParticles(ctx) {
+    ctx.save();
+    for (const p of this.particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _renderFinalVictory(ctx, elapsed) {
