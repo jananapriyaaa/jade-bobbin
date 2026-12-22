@@ -122,6 +122,60 @@ export class BootScene {
     this._renderActionButtons(ctx);
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
+    this._renderFinalVictory(ctx, elapsed);
+  }
+
+  _renderFinalVictory(ctx, elapsed) {
+    if (!this.bobbin.completed || !this.bobbin.config.isFinal) return;
+
+    const pulse = 0.85 + Math.sin(elapsed * 3.2) * 0.15;
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 22, 18, 0.78)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Radiant jade-gold halo
+    const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 240 * pulse);
+    grad.addColorStop(0, "rgba(245, 216, 140, 0.42)");
+    grad.addColorStop(0.55, "rgba(142, 240, 201, 0.22)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 240 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Victory card
+    ctx.fillStyle = "rgba(12, 34, 27, 0.94)";
+    ctx.strokeStyle = "#f5d88c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 240, cy - 92, 480, 184, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f5d88c";
+    ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("ACHIEVEMENT UNLOCKED", cx, cy - 52);
+
+    ctx.fillStyle = "#eefaf4";
+    ctx.font = '700 28px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("Master of the Jade Bobbin", cx, cy - 12);
+
+    ctx.fillStyle = "#8ef0c9";
+    ctx.font = '600 15px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      `Final Score: ${this.bobbin.totalScore}  •  Time: ${this._formatTime(this.levelTimer)}`,
+      cx,
+      cy + 26
+    );
+
+    ctx.fillStyle = "rgba(238, 250, 244, 0.78)";
+    ctx.font = '400 12.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("Press R to replay  •  Press Enter to start from Level 1", cx, cy + 62);
+    ctx.restore();
   }
 
   _renderTutorialCallout(ctx, elapsed) {

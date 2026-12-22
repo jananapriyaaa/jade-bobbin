@@ -140,15 +140,21 @@ export const LEVEL_CONFIGS = [
   },
   {
     level: 5,
-    name: "Moonlit Terrace",
+    name: "The Jade Masterpiece",
     subtitle: "Grand Jade Lattice",
-    objective: "Complete the Grand Lattice seam from I to VII.",
-    spoolCapacity: 1220,
+    objective: "[FINAL] Weave the Grand Lattice to earn Master of the Jade Bobbin.",
+    isFinal: true,
+    spoolCapacity: 940,
+    shadowHazard: { delay: 1.8, speed: 0.95 },
     targetPattern: ["n1", "n3", "n5", "n6", "n8"],
     hazards: [
-      { x: 0.28, y: 0.5, r: 11 },
-      { x: 0.54, y: 0.22, r: 11 },
-      { x: 0.54, y: 0.78, r: 11 },
+      { x: 0.28, y: 0.5, r: 12, kind: "stone" },
+      { x: 0.54, y: 0.22, r: 12, kind: "stone" },
+      { x: 0.54, y: 0.78, r: 12, kind: "stone" },
+    ],
+    movingHazards: [
+      { x1: 0.26, y1: 0.24, x2: 0.42, y2: 0.76, r: 12, speed: 1.0 },
+      { x1: 0.62, y1: 0.76, x2: 0.76, y2: 0.28, r: 12, speed: 1.05 },
     ],
     nodes: [
       { id: "n1", x: 0.16, y: 0.3, type: "anchor", label: "I" },
