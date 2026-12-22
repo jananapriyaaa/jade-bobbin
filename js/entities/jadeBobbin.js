@@ -38,8 +38,14 @@ export class JadeBobbin {
     this.tension = 0; // 0..1
     this.completed = false;
     this.spoolDepleted = false;
-    this.gameState = "playing"; // "playing" | "completed" | "failed_spool"
+    this.gameState = "playing"; // "playing" | "completed" | "failed_spool" | "failed_shadow"
     this.hazards = [];
+    this.shadowConfig = null;
+    this.shadowElapsed = 0;
+    this.shadowProgress = 0; // index along this.sequence
+    this.shadowPos = null;
+    this.shadowActive = false;
+    this.shadowCaught = false;
     this.stats = {
       moves: 0,
       undos: 0,
@@ -99,10 +105,12 @@ export class JadeBobbin {
       this.targetEdges.add(this._edgeKey(this.targetPattern[i - 1], this.targetPattern[i]));
     }
     this.spoolCapacity = cfg.spoolCapacity || 900;
+    this.shadowConfig = cfg.shadowHazard || null;
     this.hazards = (cfg.hazards || []).map((h) => ({
       px: this.x + this.innerPadX + h.x * areaW,
       py: this.y + this.innerPadY + h.y * areaH,
       r: h.r || 11,
+      kind: h.kind || "stud",
     }));
 
     this.resetWinding();
@@ -120,6 +128,11 @@ export class JadeBobbin {
     this.focusedNodeId = null;
     this.completed = false;
     this.spoolDepleted = false;
+    this.shadowElapsed = 0;
+    this.shadowProgress = 0;
+    this.shadowPos = null;
+    this.shadowActive = false;
+    this.shadowCaught = false;
     this.gameState = "playing";
     this.stats = { moves: 0, undos: 0, invalidAttempts: 0 };
     this.efficiencyStars = 0;
@@ -218,6 +231,33 @@ export class JadeBobbin {
     for (const [key, prog] of this.segmentProgress.entries()) {
       if (prog < 1) {
         this.segmentProgress.set(key, Math.min(1, prog + windSpeed * dt));
+      }
+    }
+
+    // Trailing shadow hazard: retraces player's previous path after delay
+    if (this.shadowConfig && this.gameState === "playing" && this.sequence.length >= 2) {
+      this.shadowElapsed += dt;
+      if (this.shadowElapsed >= this.shadowConfig.delay) {
+        this.shadowActive = true;
+        const maxIdx = this.sequence.length - 1;
+        this.shadowProgress = Math.min(maxIdx, this.shadowProgress + this.shadowConfig.speed * dt);
+
+        const segIdx = Math.min(Math.floor(this.shadowProgress), Math.max(0, maxIdx - 1));
+        const localT = this.shadowProgress - segIdx;
+        const a = this.nodeMap.get(this.sequence[segIdx]);
+        const b = this.nodeMap.get(this.sequence[segIdx + 1]);
+        if (a && b) {
+          this.shadowPos = {
+            x: a.px + (b.px - a.px) * localT,
+            y: a.py + (b.py - a.py) * localT,
+          };
+        }
+
+        if (this.shadowProgress >= maxIdx - 0.02) {
+          this.shadowCaught = true;
+          this.gameState = "failed_shadow";
+          this._setFeedback("Shadow caught the bobbin! Press R to restart.", "#ff9a9a", 6.0);
+        }
       }
     }
   }
@@ -379,6 +419,9 @@ export class JadeBobbin {
     if (this.spoolDepleted) {
       return { valid: false, reason: "Spool empty! Press Z to unwind or R to restart level." };
     }
+    if (this.shadowCaught) {
+      return { valid: false, reason: "Shadow caught the bobbin! Press R to restart level." };
+    }
 
     const key = this._edgeKey(fromId, toId);
     const exists = this.edges.some((e) => e.key === key);
@@ -458,7 +501,56 @@ export class JadeBobbin {
     this._drawHazards(ctx, elapsed);
     this._drawPreviewThread(ctx);
     this._drawWoundSequence(ctx, elapsed);
+    this._drawShadowHazard(ctx, elapsed);
     this._drawNodes(ctx, elapsed);
+  }
+
+  _drawShadowHazard(ctx, elapsed) {
+    if (!this.shadowConfig || this.sequence.length < 2) return;
+
+    // Pre-activation countdown ring on the anchor node
+    if (!this.shadowActive && this.gameState === "playing") {
+      const rem = Math.max(0, this.shadowConfig.delay - this.shadowElapsed);
+      const anchor = this.nodeMap.get(this.sequence[0]);
+      if (anchor) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(186, 128, 255, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(anchor.px, anchor.py, anchor.radius + 11, -Math.PI / 2, -Math.PI / 2 + (rem / this.shadowConfig.delay) * Math.PI * 2);
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#e0c2ff";
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`${rem.toFixed(1)}s`, anchor.px, anchor.py - anchor.radius - 14);
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (!this.shadowPos) return;
+    const pulse = 0.85 + Math.sin(elapsed * 7) * 0.15;
+    ctx.save();
+    ctx.translate(this.shadowPos.x, this.shadowPos.y);
+
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 * pulse);
+    glow.addColorStop(0, "rgba(128, 64, 196, 0.92)");
+    glow.addColorStop(0.55, "rgba(58, 24, 92, 0.6)");
+    glow.addColorStop(1, "rgba(24, 10, 38, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1a0b29";
+    ctx.strokeStyle = "#c799ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawHazards(ctx, elapsed) {
@@ -471,24 +563,36 @@ export class JadeBobbin {
       ctx.arc(0, 0, h.r + 5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#3a1e22";
-      ctx.strokeStyle = "#e07b7b";
+      ctx.fillStyle = h.kind === "stone" ? "#4e5450" : "#3a1e22";
+      ctx.strokeStyle = h.kind === "stone" ? "#c2c9c2" : "#e07b7b";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, h.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Inner X glyph
-      ctx.strokeStyle = "#f2b2b2";
-      ctx.lineWidth = 1.6;
-      const s = h.r * 0.42;
-      ctx.beginPath();
-      ctx.moveTo(-s, -s);
-      ctx.lineTo(s, s);
-      ctx.moveTo(s, -s);
-      ctx.lineTo(-s, s);
-      ctx.stroke();
+      // Fracture lines for cracking stone counterweight or X for stud
+      if (h.kind === "stone") {
+        ctx.strokeStyle = "#e8a87c";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-h.r * 0.5, -h.r * 0.35);
+        ctx.lineTo(0, 0.5);
+        ctx.lineTo(h.r * 0.55, -h.r * 0.25);
+        ctx.moveTo(0, 0.5);
+        ctx.lineTo(-h.r * 0.2, h.r * 0.6);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = "#f2b2b2";
+        ctx.lineWidth = 1.6;
+        const s = h.r * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(-s, -s);
+        ctx.lineTo(s, s);
+        ctx.moveTo(s, -s);
+        ctx.lineTo(-s, s);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }

@@ -30,12 +30,13 @@ export const LEVEL_CONFIGS = [
   },
   {
     level: 2,
-    name: "Morning Mist",
+    name: "The Shadow's Return",
     subtitle: "Twin Lantern Arch",
-    objective: "Weave the Twin Arch seam from I to V through III.",
-    spoolCapacity: 860,
+    objective: "Complete the Twin Arch before the trailing shadow catches up.",
+    spoolCapacity: 760,
+    shadowHazard: { delay: 3.0, speed: 0.65 },
     targetPattern: ["n1", "n2", "n3", "n4", "n5"],
-    hazards: [{ x: 0.5, y: 0.22, r: 12 }],
+    hazards: [{ x: 0.5, y: 0.22, r: 13, kind: "stone" }],
     nodes: [
       { id: "n1", x: 0.18, y: 0.68, type: "anchor", label: "I" },
       { id: "n2", x: 0.34, y: 0.28, type: "spool", label: "II" },
