@@ -288,7 +288,7 @@ export class BootScene {
     const barX = (this.width - barW) / 2;
 
     ctx.save();
-    ctx.fillStyle = "rgba(12, 28, 23, 0.76)";
+    ctx.fillStyle = "rgba(10, 24, 20, 0.84)";
     ctx.beginPath();
     ctx.roundRect(barX, 16, barW, 54, 12);
     ctx.fill();
@@ -307,19 +307,29 @@ export class BootScene {
     ctx.fillText(`JADE BOBBIN  •  Lv.${theme.id} ${theme.name}`, barX + 18, 39);
 
     ctx.fillStyle = CONFIG.COLORS.gold;
-    ctx.font = '400 11.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(`${cfg.objective}  •  Click nodes or Arrows+Space • Z Undo • R Reset`, barX + 18, 57);
+    ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(cfg.objective, barX + 18, 57);
 
-    // Right: Timer pill & Seam progress pill
+    // Subtle divider before right-side readouts
+    ctx.strokeStyle = "rgba(142, 240, 201, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(barX + barW - 182, 26);
+    ctx.lineTo(barX + barW - 182, 60);
+    ctx.moveTo(barX + barW - 92, 26);
+    ctx.lineTo(barX + barW - 92, 60);
+    ctx.stroke();
+
+    // Right: Timer & Seam progress readouts
     ctx.textAlign = "right";
     ctx.fillStyle = CONFIG.COLORS.textMuted;
     ctx.font = '600 10.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("TIMER", barX + barW - 110, 32);
+    ctx.fillText("TIMER", barX + barW - 108, 32);
     ctx.fillText("SEAMS", barX + barW - 20, 32);
 
     ctx.fillStyle = this.bobbin.completed ? "#f5d88c" : CONFIG.COLORS.textPrimary;
     ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(this._formatTime(this.levelTimer), barX + barW - 110, 52);
+    ctx.fillText(this._formatTime(this.levelTimer), barX + barW - 108, 52);
 
     ctx.fillStyle = this.bobbin.incorrectCount > 0 ? "#ff9a9a" : "#8ef0c9";
     ctx.fillText(
