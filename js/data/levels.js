@@ -16,7 +16,9 @@ export const LEVEL_CONFIGS = [
     level: 1,
     name: "Dawn Jade",
     subtitle: "Four-Point Courtyard",
+    objective: "Recreate the Courtyard Diamond seam from I to IV.",
     spoolCapacity: 780,
+    targetPattern: ["n1", "n2", "n3", "n4"],
     nodes: [
       { id: "n1", x: 0.22, y: 0.5, type: "anchor", label: "I" },
       { id: "n2", x: 0.5, y: 0.24, type: "spool", label: "II" },
@@ -36,7 +38,9 @@ export const LEVEL_CONFIGS = [
     level: 2,
     name: "Morning Mist",
     subtitle: "Twin Lantern Arch",
+    objective: "Weave the Twin Arch seam from I to V through III.",
     spoolCapacity: 860,
+    targetPattern: ["n1", "n2", "n3", "n4", "n5"],
     nodes: [
       { id: "n1", x: 0.18, y: 0.68, type: "anchor", label: "I" },
       { id: "n2", x: 0.34, y: 0.28, type: "spool", label: "II" },
@@ -62,7 +66,9 @@ export const LEVEL_CONFIGS = [
     level: 3,
     name: "Golden Lotus",
     subtitle: "Imperial Bloom",
+    objective: "Trace the Imperial Lotus crest from I to V.",
     spoolCapacity: 980,
+    targetPattern: ["n2", "n3", "n4", "n5", "n6"],
     nodes: [
       { id: "n1", x: 0.5, y: 0.5, type: "lotus", label: "C" },
       { id: "n2", x: 0.5, y: 0.18, type: "anchor", label: "I" },
@@ -89,7 +95,9 @@ export const LEVEL_CONFIGS = [
     level: 4,
     name: "Dusk Lantern",
     subtitle: "Bridge of Six Spools",
+    objective: "Bridge the Terrace from I to VI across the Lotus Hub.",
     spoolCapacity: 1080,
+    targetPattern: ["n1", "n2", "n6", "n4", "n7"],
     nodes: [
       { id: "n1", x: 0.16, y: 0.5, type: "anchor", label: "I" },
       { id: "n2", x: 0.36, y: 0.22, type: "spool", label: "II" },
@@ -120,7 +128,9 @@ export const LEVEL_CONFIGS = [
     level: 5,
     name: "Moonlit Terrace",
     subtitle: "Grand Jade Lattice",
+    objective: "Complete the Grand Lattice seam from I to VII.",
     spoolCapacity: 1220,
+    targetPattern: ["n1", "n3", "n5", "n6", "n8"],
     nodes: [
       { id: "n1", x: 0.16, y: 0.3, type: "anchor", label: "I" },
       { id: "n2", x: 0.16, y: 0.7, type: "spool", label: "II" },
