@@ -41,6 +41,7 @@ export const LEVEL_CONFIGS = [
     objective: "Weave the Twin Arch seam from I to V through III.",
     spoolCapacity: 860,
     targetPattern: ["n1", "n2", "n3", "n4", "n5"],
+    hazards: [{ x: 0.5, y: 0.22, r: 12 }],
     nodes: [
       { id: "n1", x: 0.18, y: 0.68, type: "anchor", label: "I" },
       { id: "n2", x: 0.34, y: 0.28, type: "spool", label: "II" },
@@ -69,6 +70,10 @@ export const LEVEL_CONFIGS = [
     objective: "Trace the Imperial Lotus crest from I to V.",
     spoolCapacity: 980,
     targetPattern: ["n2", "n3", "n4", "n5", "n6"],
+    hazards: [
+      { x: 0.5, y: 0.34, r: 11 },
+      { x: 0.5, y: 0.68, r: 11 },
+    ],
     nodes: [
       { id: "n1", x: 0.5, y: 0.5, type: "lotus", label: "C" },
       { id: "n2", x: 0.5, y: 0.18, type: "anchor", label: "I" },
@@ -98,6 +103,10 @@ export const LEVEL_CONFIGS = [
     objective: "Bridge the Terrace from I to VI across the Lotus Hub.",
     spoolCapacity: 1080,
     targetPattern: ["n1", "n2", "n6", "n4", "n7"],
+    hazards: [
+      { x: 0.36, y: 0.5, r: 12 },
+      { x: 0.64, y: 0.5, r: 12 },
+    ],
     nodes: [
       { id: "n1", x: 0.16, y: 0.5, type: "anchor", label: "I" },
       { id: "n2", x: 0.36, y: 0.22, type: "spool", label: "II" },
@@ -131,6 +140,11 @@ export const LEVEL_CONFIGS = [
     objective: "Complete the Grand Lattice seam from I to VII.",
     spoolCapacity: 1220,
     targetPattern: ["n1", "n3", "n5", "n6", "n8"],
+    hazards: [
+      { x: 0.28, y: 0.5, r: 11 },
+      { x: 0.54, y: 0.22, r: 11 },
+      { x: 0.54, y: 0.78, r: 11 },
+    ],
     nodes: [
       { id: "n1", x: 0.16, y: 0.3, type: "anchor", label: "I" },
       { id: "n2", x: 0.16, y: 0.7, type: "spool", label: "II" },

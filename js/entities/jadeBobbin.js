@@ -38,6 +38,13 @@ export class JadeBobbin {
     this.tension = 0; // 0..1
     this.completed = false;
     this.spoolDepleted = false;
+    this.gameState = "playing"; // "playing" | "completed" | "failed_spool"
+    this.hazards = [];
+    this.stats = {
+      moves: 0,
+      undos: 0,
+      invalidAttempts: 0,
+    };
     this.efficiencyStars = 0;
     this.efficiencyBonus = 0;
     this.totalScore = 0;
@@ -92,6 +99,11 @@ export class JadeBobbin {
       this.targetEdges.add(this._edgeKey(this.targetPattern[i - 1], this.targetPattern[i]));
     }
     this.spoolCapacity = cfg.spoolCapacity || 900;
+    this.hazards = (cfg.hazards || []).map((h) => ({
+      px: this.x + this.innerPadX + h.x * areaW,
+      py: this.y + this.innerPadY + h.y * areaH,
+      r: h.r || 11,
+    }));
 
     this.resetWinding();
   }
@@ -108,6 +120,8 @@ export class JadeBobbin {
     this.focusedNodeId = null;
     this.completed = false;
     this.spoolDepleted = false;
+    this.gameState = "playing";
+    this.stats = { moves: 0, undos: 0, invalidAttempts: 0 };
     this.efficiencyStars = 0;
     this.efficiencyBonus = 0;
     this._recalculateMetrics();
@@ -124,6 +138,8 @@ export class JadeBobbin {
     this.woundEdges.delete(this._edgeKey(prev, last));
     this.completed = false;
     this.spoolDepleted = false;
+    this.gameState = "playing";
+    this.stats.undos += 1;
     this._recalculateMetrics();
     this._setFeedback("Unwound last segment — thread returned to spool.", "#8ef0c9", 1.6);
   }
@@ -273,6 +289,7 @@ export class JadeBobbin {
 
     const check = this._validateConnection(currentId, hit.id);
     if (!check.valid) {
+      this.stats.invalidAttempts += 1;
       this._setFeedback(check.reason, "#f29494", 2.2);
       return;
     }
@@ -281,6 +298,7 @@ export class JadeBobbin {
     this.woundEdges.add(key);
     this.segmentProgress.set(key, 0);
     this.sequence.push(hit.id);
+    this.stats.moves += 1;
     this._recalculateMetrics();
 
     // Impart smooth rotational impulse to both connected bobbin nodes
@@ -299,6 +317,7 @@ export class JadeBobbin {
       this.incorrectCount === 0
     ) {
       this.completed = true;
+      this.gameState = "completed";
       // Efficiency reward based on remaining spool thread
       if (this.spoolRatio >= 0.35) {
         this.efficiencyStars = 3;
@@ -318,6 +337,7 @@ export class JadeBobbin {
       );
     } else if (this._checkSpoolDepleted()) {
       this.spoolDepleted = true;
+      this.gameState = "failed_spool";
       this._setFeedback(
         "Spool empty! No thread left for next move — press Z or R.",
         "#ff9a9a",
@@ -391,7 +411,24 @@ export class JadeBobbin {
       }
     }
 
+    // Check collision against tablet hazard studs
+    for (const h of this.hazards) {
+      if (this._segmentHitsCircle(a.px, a.py, b.px, b.py, h.px, h.py, h.r)) {
+        return { valid: false, reason: "Hazard stud in the way — choose a clear path." };
+      }
+    }
+
     return { valid: true };
+  }
+
+  _segmentHitsCircle(ax, ay, bx, by, cx, cy, r) {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby || 1;
+    const t = Math.max(0, Math.min(1, ((cx - ax) * abx + (cy - ay) * aby) / lenSq));
+    const px = ax + abx * t;
+    const py = ay + aby * t;
+    return Math.hypot(cx - px, cy - py) <= r;
   }
 
   _segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
@@ -418,9 +455,42 @@ export class JadeBobbin {
     this._drawTabletBase(ctx);
     this._drawDecorativePatterns(ctx);
     this._drawConnectionPaths(ctx);
+    this._drawHazards(ctx, elapsed);
     this._drawPreviewThread(ctx);
     this._drawWoundSequence(ctx, elapsed);
     this._drawNodes(ctx, elapsed);
+  }
+
+  _drawHazards(ctx, elapsed) {
+    for (const h of this.hazards) {
+      const pulse = 0.75 + Math.sin(elapsed * 2.8 + h.px) * 0.2;
+      ctx.save();
+      ctx.translate(h.px, h.py);
+      ctx.fillStyle = `rgba(214, 92, 92, ${0.24 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#3a1e22";
+      ctx.strokeStyle = "#e07b7b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner X glyph
+      ctx.strokeStyle = "#f2b2b2";
+      ctx.lineWidth = 1.6;
+      const s = h.r * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(-s, -s);
+      ctx.lineTo(s, s);
+      ctx.moveTo(s, -s);
+      ctx.lineTo(-s, s);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   _drawTabletBase(ctx) {
