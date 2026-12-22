@@ -393,9 +393,11 @@ export class JadeBobbin {
         this.efficiencyStars = 1;
         this.efficiencyBonus = 100;
       }
-      this.totalScore += this.efficiencyBonus;
+      this.noMistakeBonus = this.stats.invalidAttempts === 0 ? 100 : 0;
+      this.levelScore = this.efficiencyBonus + this.noMistakeBonus;
+      this.totalScore += this.levelScore;
       this._setFeedback(
-        `Matched! ${"★".repeat(this.efficiencyStars)} +${this.efficiencyBonus} efficiency bonus • Enter for next`,
+        `Matched! ${"★".repeat(this.efficiencyStars)} +${this.levelScore} pts${this.noMistakeBonus ? " (No-Mistake!)" : ""} • Enter for next`,
         "#f5d88c",
         6.0
       );

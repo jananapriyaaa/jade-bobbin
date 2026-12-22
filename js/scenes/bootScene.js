@@ -14,6 +14,8 @@ export class BootScene {
     this.bobbin = new JadeBobbin(width, height);
     this._prevKeys = new Set();
     this.levelTimer = 0;
+    this.unlockedLevel = Number(sessionStorage.getItem("jb_unlocked") || 1);
+    this.levelScores = JSON.parse(sessionStorage.getItem("jb_scores") || "{}");
     this.hoveredButton = null;
     this.buttons = [
       { id: "undo", label: "Undo (Z)", x: 32, y: this.height - 84, w: 140, h: 42 },
@@ -27,6 +29,14 @@ export class BootScene {
 
     if (this.bobbin.gameState === "playing") {
       this.levelTimer += dt;
+    } else if (this.bobbin.completed) {
+      const lvl = this.garden.theme.id;
+      if (this.levelScores[lvl] === undefined) {
+        this.levelScores[lvl] = this.bobbin.levelScore || this.bobbin.efficiencyBonus;
+        this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(CONFIG.LEVEL_THEMES.length, lvl + 1));
+        sessionStorage.setItem("jb_unlocked", String(this.unlockedLevel));
+        sessionStorage.setItem("jb_scores", JSON.stringify(this.levelScores));
+      }
     }
 
     if (input) {
