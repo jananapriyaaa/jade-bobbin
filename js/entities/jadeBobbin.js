@@ -3,8 +3,8 @@ import { LEVEL_CONFIGS } from "../data/levels.js";
 
 /**
  * Renders and manages the interactive Jade-Tablet Bobbin assembly.
- * Features carved jade-green surfaces, decorative corner inlays,
- * distinct node types, thread winding points, and connection paths.
+ * Phase 4 adds sequential thread winding, spool consumption, dynamic
+ * thread tension, live preview pathing, and invalid/overlap prevention.
  */
 export class JadeBobbin {
   constructor(canvasWidth = CONFIG.WIDTH, canvasHeight = CONFIG.HEIGHT) {
@@ -13,25 +13,47 @@ export class JadeBobbin {
 
     // Tablet geometry centered cleanly over the terrace garden
     this.width = 560;
-    this.height = 310;
+    this.height = 300;
     this.x = (canvasWidth - this.width) / 2;
-    this.y = (canvasHeight - this.height) / 2 + 12;
+    this.y = (canvasHeight - this.height) / 2 + 8;
 
     this.innerPadX = 48;
-    this.innerPadY = 40;
+    this.innerPadY = 38;
 
     this.levelIndex = 0;
     this.nodes = [];
     this.edges = [];
+    this.sequence = [];
     this.woundEdges = new Set();
     this.hoveredNodeId = null;
-    this.selectedNodeId = null;
+    this.pointer = { x: 0, y: 0, active: false };
+
+    this.spoolCapacity = 800;
+    this.usedThread = 0;
+    this.tension = 0; // 0..1
+    this.completed = false;
+
+    this.feedbackText = "";
+    this.feedbackColor = "#8ef0c9";
+    this.feedbackTimer = 0;
 
     this.loadLevel(1);
   }
 
   get config() {
     return LEVEL_CONFIGS[this.levelIndex];
+  }
+
+  get activeNodeId() {
+    return this.sequence.length > 0 ? this.sequence[this.sequence.length - 1] : null;
+  }
+
+  get remainingThread() {
+    return Math.max(0, this.spoolCapacity - this.usedThread);
+  }
+
+  get spoolRatio() {
+    return this.spoolCapacity > 0 ? this.remainingThread / this.spoolCapacity : 0;
   }
 
   loadLevel(levelNumber) {
@@ -51,42 +73,173 @@ export class JadeBobbin {
 
     this.nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
     this.edges = cfg.edges.map(([a, b]) => ({ a, b, key: this._edgeKey(a, b) }));
-    this.woundEdges = new Set(cfg.initialWound.map(([a, b]) => this._edgeKey(a, b)));
-    this.selectedNodeId = null;
-    this.hoveredNodeId = null;
+    this.spoolCapacity = cfg.spoolCapacity || 900;
+
+    this.resetWinding();
+  }
+
+  resetWinding() {
+    const anchor = this.nodes.find((n) => n.type === "anchor") || this.nodes[0];
+    this.sequence = anchor ? [anchor.id] : [];
+    this.woundEdges = new Set();
+    this.completed = false;
+    this._recalculateMetrics();
+    this._setFeedback("Begin winding from the gold anchor node.", "#8ef0c9", 2.8);
+  }
+
+  undoLastSegment() {
+    if (this.sequence.length <= 1) {
+      this._setFeedback("Already at the starting anchor node.", "rgba(238,250,244,0.75)", 1.6);
+      return;
+    }
+    const last = this.sequence.pop();
+    const prev = this.sequence[this.sequence.length - 1];
+    this.woundEdges.delete(this._edgeKey(prev, last));
+    this.completed = false;
+    this._recalculateMetrics();
+    this._setFeedback("Unwound last thread segment.", "#8ef0c9", 1.4);
   }
 
   _edgeKey(a, b) {
     return a < b ? `${a}-${b}` : `${b}-${a}`;
   }
 
+  _segmentLength(aId, bId) {
+    const a = this.nodeMap.get(aId);
+    const b = this.nodeMap.get(bId);
+    if (!a || !b) return 0;
+    return Math.hypot(b.px - a.px, b.py - a.py);
+  }
+
+  _recalculateMetrics() {
+    let total = 0;
+    let turnPenalty = 0;
+
+    for (let i = 1; i < this.sequence.length; i++) {
+      total += this._segmentLength(this.sequence[i - 1], this.sequence[i]);
+      if (i >= 2) {
+        const p0 = this.nodeMap.get(this.sequence[i - 2]);
+        const p1 = this.nodeMap.get(this.sequence[i - 1]);
+        const p2 = this.nodeMap.get(this.sequence[i]);
+        const v1x = p0.px - p1.px;
+        const v1y = p0.py - p1.py;
+        const v2x = p2.px - p1.px;
+        const v2y = p2.py - p1.py;
+        const m1 = Math.hypot(v1x, v1y) || 1;
+        const m2 = Math.hypot(v2x, v2y) || 1;
+        const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)));
+        const angle = Math.acos(dot); // smaller angle = sharper bend = more tension
+        turnPenalty += Math.max(0, (Math.PI - angle) / Math.PI) * 0.14;
+      }
+    }
+
+    this.usedThread = total;
+    const usageRatio = this.spoolCapacity > 0 ? total / this.spoolCapacity : 0;
+    this.tension = Math.min(1, usageRatio * 0.72 + turnPenalty);
+  }
+
+  _setFeedback(text, color = "#8ef0c9", duration = 2.0) {
+    this.feedbackText = text;
+    this.feedbackColor = color;
+    this.feedbackTimer = duration;
+  }
+
+  update(dt) {
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+    }
+  }
+
   handlePointerMove(x, y) {
+    this.pointer.x = x;
+    this.pointer.y = y;
+    this.pointer.active = true;
     const hit = this._findNodeAt(x, y);
     this.hoveredNodeId = hit ? hit.id : null;
   }
 
   handlePointerDown(x, y) {
     const hit = this._findNodeAt(x, y);
-    if (!hit) {
-      this.selectedNodeId = null;
+    if (!hit) return;
+
+    const currentId = this.activeNodeId;
+    if (!currentId) return;
+
+    // Clicking the previous node conveniently unwinds one step
+    if (this.sequence.length >= 2 && hit.id === this.sequence[this.sequence.length - 2]) {
+      this.undoLastSegment();
       return;
     }
 
-    if (this.selectedNodeId && this.selectedNodeId !== hit.id) {
-      const key = this._edgeKey(this.selectedNodeId, hit.id);
-      const valid = this.edges.some((e) => e.key === key);
-      if (valid) {
-        if (this.woundEdges.has(key)) {
-          this.woundEdges.delete(key);
-        } else {
-          this.woundEdges.add(key);
-        }
-        this.selectedNodeId = hit.id;
-        return;
+    if (hit.id === currentId) {
+      return;
+    }
+
+    const check = this._validateConnection(currentId, hit.id);
+    if (!check.valid) {
+      this._setFeedback(check.reason, "#f29494", 2.2);
+      return;
+    }
+
+    const key = this._edgeKey(currentId, hit.id);
+    this.woundEdges.add(key);
+    this.sequence.push(hit.id);
+    this._recalculateMetrics();
+
+    if (hit.type === "seal") {
+      this.completed = true;
+      this._setFeedback("Jade seal reached! Winding sequence complete.", "#f5d88c", 4.0);
+    } else {
+      this._setFeedback(`Wound to ${hit.label} (${this.sequence.length} nodes).`, "#8ef0c9", 1.4);
+    }
+  }
+
+  _validateConnection(fromId, toId) {
+    if (this.completed) {
+      return { valid: false, reason: "Pattern complete. Press R to rewind or 1–5 for next level." };
+    }
+
+    const key = this._edgeKey(fromId, toId);
+    const exists = this.edges.some((e) => e.key === key);
+    if (!exists) {
+      return { valid: false, reason: "Invalid connection — follow carved jade channels." };
+    }
+
+    if (this.woundEdges.has(key)) {
+      return { valid: false, reason: "Thread already wound along this channel." };
+    }
+
+    const segLen = this._segmentLength(fromId, toId);
+    if (segLen > this.remainingThread + 0.01) {
+      return { valid: false, reason: "Insufficient spool thread remaining." };
+    }
+
+    // Check geometric crossing against all existing wound segments
+    const a = this.nodeMap.get(fromId);
+    const b = this.nodeMap.get(toId);
+    for (let i = 1; i < this.sequence.length; i++) {
+      const cId = this.sequence[i - 1];
+      const dId = this.sequence[i];
+      // Ignore segments that share an endpoint with (fromId, toId)
+      if (cId === fromId || cId === toId || dId === fromId || dId === toId) continue;
+
+      const c = this.nodeMap.get(cId);
+      const d = this.nodeMap.get(dId);
+      if (this._segmentsIntersect(a.px, a.py, b.px, b.py, c.px, c.py, d.px, d.py)) {
+        return { valid: false, reason: "Overlapping thread detected — crossing blocked." };
       }
     }
 
-    this.selectedNodeId = this.selectedNodeId === hit.id ? null : hit.id;
+    return { valid: true };
+  }
+
+  _segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+    const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+      (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+    return (
+      ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+      ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+    );
   }
 
   _findNodeAt(x, y) {
@@ -103,7 +256,9 @@ export class JadeBobbin {
   render(ctx, elapsed) {
     this._drawTabletBase(ctx);
     this._drawDecorativePatterns(ctx);
-    this._drawConnectionPaths(ctx, elapsed);
+    this._drawConnectionPaths(ctx);
+    this._drawPreviewThread(ctx);
+    this._drawWoundSequence(ctx, elapsed);
     this._drawNodes(ctx, elapsed);
   }
 
@@ -111,12 +266,10 @@ export class JadeBobbin {
     const { x, y, width, height } = this;
 
     ctx.save();
-    // Soft elevation shadow
     ctx.shadowColor = "rgba(6, 18, 14, 0.55)";
     ctx.shadowBlur = 28;
     ctx.shadowOffsetY = 12;
 
-    // Outer carved jade rim
     const rimGrad = ctx.createLinearGradient(x, y, x + width, y + height);
     rimGrad.addColorStop(0, "#1c4b3c");
     rimGrad.addColorStop(0.5, "#2f7a61");
@@ -126,7 +279,6 @@ export class JadeBobbin {
     ctx.fill();
     ctx.restore();
 
-    // Inner jade tablet face
     ctx.save();
     const faceGrad = ctx.createLinearGradient(x, y, x, y + height);
     faceGrad.addColorStop(0, "rgba(38, 102, 82, 0.94)");
@@ -136,13 +288,11 @@ export class JadeBobbin {
     this._roundRect(ctx, x + 10, y + 10, width - 20, height - 20, 15);
     ctx.fill();
 
-    // Gold border inlay
     ctx.strokeStyle = "rgba(232, 200, 125, 0.65)";
     ctx.lineWidth = 2;
     this._roundRect(ctx, x + 10, y + 10, width - 20, height - 20, 15);
     ctx.stroke();
 
-    // Subtle specular sheen across the top-left of the jade tablet
     const sheen = ctx.createLinearGradient(x, y, x + width * 0.6, y + height * 0.6);
     sheen.addColorStop(0, "rgba(170, 248, 220, 0.14)");
     sheen.addColorStop(0.5, "rgba(170, 248, 220, 0.03)");
@@ -158,12 +308,9 @@ export class JadeBobbin {
     ctx.save();
     ctx.strokeStyle = "rgba(142, 240, 201, 0.16)";
     ctx.lineWidth = 1.5;
-
-    // Inner engraved frame
     this._roundRect(ctx, x + 22, y + 22, width - 44, height - 44, 10);
     ctx.stroke();
 
-    // Traditional corner key-fret brackets in soft gold
     ctx.strokeStyle = "rgba(232, 200, 125, 0.55)";
     ctx.lineWidth = 2;
     const cs = 16;
@@ -182,7 +329,6 @@ export class JadeBobbin {
       ctx.stroke();
     }
 
-    // Subtle lotus watermark at tablet center
     const mcx = x + width / 2;
     const mcy = y + height / 2;
     ctx.strokeStyle = "rgba(142, 240, 201, 0.08)";
@@ -197,22 +343,19 @@ export class JadeBobbin {
       ctx.stroke();
       ctx.restore();
     }
-
     ctx.restore();
   }
 
-  _drawConnectionPaths(ctx, elapsed) {
+  _drawConnectionPaths(ctx) {
+    const activeId = this.activeNodeId;
     for (const edge of this.edges) {
       const a = this.nodeMap.get(edge.a);
       const b = this.nodeMap.get(edge.b);
       if (!a || !b) continue;
 
       const isWound = this.woundEdges.has(edge.key);
-      const isCandidate =
-        this.selectedNodeId &&
-        (edge.a === this.selectedNodeId || edge.b === this.selectedNodeId);
+      const isCandidate = !this.completed && activeId && (edge.a === activeId || edge.b === activeId) && !isWound;
 
-      // Recessed carved channel on the jade tablet
       ctx.save();
       ctx.lineCap = "round";
       ctx.strokeStyle = "rgba(10, 30, 24, 0.65)";
@@ -222,64 +365,97 @@ export class JadeBobbin {
       ctx.lineTo(b.px, b.py);
       ctx.stroke();
 
-      // Inner guide inlay
       ctx.strokeStyle = isCandidate
         ? "rgba(232, 200, 125, 0.72)"
         : "rgba(142, 240, 201, 0.25)";
       ctx.lineWidth = isCandidate ? 3 : 2;
-      ctx.setLineDash(isWound ? [] : [6, 6]);
+      ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(a.px, a.py);
       ctx.lineTo(b.px, b.py);
       ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Active wound silk thread
-      if (isWound) {
-        const pulse = 0.85 + Math.sin(elapsed * 3.0) * 0.15;
-        ctx.strokeStyle = `rgba(142, 240, 201, ${0.45 * pulse})`;
-        ctx.lineWidth = 12;
-        ctx.beginPath();
-        ctx.moveTo(a.px, a.py);
-        ctx.lineTo(b.px, b.py);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#f2d58a";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(a.px, a.py);
-        ctx.lineTo(b.px, b.py);
-        ctx.stroke();
-      }
       ctx.restore();
     }
   }
 
+  _drawPreviewThread(ctx) {
+    if (this.completed || !this.hoveredNodeId || this.hoveredNodeId === this.activeNodeId) {
+      return;
+    }
+    const from = this.nodeMap.get(this.activeNodeId);
+    const to = this.nodeMap.get(this.hoveredNodeId);
+    if (!from || !to) return;
+
+    const check = this._validateConnection(from.id, to.id);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = check.valid ? "rgba(142, 240, 201, 0.85)" : "rgba(242, 126, 126, 0.85)";
+    ctx.beginPath();
+    ctx.moveTo(from.px, from.py);
+    ctx.lineTo(to.px, to.py);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawWoundSequence(ctx, elapsed) {
+    if (this.sequence.length < 2) return;
+
+    const highTension = this.tension > 0.72;
+    const pulse = 0.85 + Math.sin(elapsed * (highTension ? 6.0 : 3.0)) * 0.15;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Outer tension aura
+    ctx.strokeStyle = highTension
+      ? `rgba(245, 168, 92, ${0.42 * pulse})`
+      : `rgba(142, 240, 201, ${0.42 * pulse})`;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    for (let i = 0; i < this.sequence.length; i++) {
+      const n = this.nodeMap.get(this.sequence[i]);
+      if (i === 0) ctx.moveTo(n.px, n.py);
+      else ctx.lineTo(n.px, n.py);
+    }
+    ctx.stroke();
+
+    // Taut silk core
+    ctx.strokeStyle = highTension ? "#ffd28a" : "#f5dc93";
+    ctx.lineWidth = highTension ? 4.5 : 4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   _drawNodes(ctx, elapsed) {
+    const activeId = this.activeNodeId;
     for (const n of this.nodes) {
       const isHovered = this.hoveredNodeId === n.id;
-      const isSelected = this.selectedNodeId === n.id;
-      const pulse = Math.sin(elapsed * 2.6 + n.px * 0.02) * 1.5;
+      const isActive = activeId === n.id;
+      const isVisited = this.sequence.includes(n.id);
+      const pulse = Math.sin(elapsed * 3.0 + n.px * 0.02) * 1.8;
 
       ctx.save();
       ctx.translate(n.px, n.py);
 
-      // Outer interactive halo
-      if (isHovered || isSelected) {
-        ctx.strokeStyle = isSelected ? "#f5d88c" : "#8ef0c9";
+      // Active tip or hover ring
+      if (isActive || isHovered) {
+        ctx.strokeStyle = isActive ? "#f5d88c" : "#8ef0c9";
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, n.radius + 7 + (isSelected ? pulse : 0), 0, Math.PI * 2);
+        ctx.arc(0, 0, n.radius + 7 + (isActive ? pulse : 0), 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Node drop shadow
+      // Drop shadow
       ctx.fillStyle = "rgba(5, 16, 12, 0.5)";
       ctx.beginPath();
       ctx.arc(0, 3, n.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Base disc color per distinguishable node type
+      // Base disc color per node type
       const grad = ctx.createRadialGradient(-4, -5, 2, 0, 0, n.radius);
       if (n.type === "anchor") {
         grad.addColorStop(0, "#ffe4a0");
@@ -291,8 +467,8 @@ export class JadeBobbin {
         grad.addColorStop(0, "#b8ffe3");
         grad.addColorStop(1, "#2f9471");
       } else {
-        grad.addColorStop(0, "#91ebd0");
-        grad.addColorStop(1, "#256e57");
+        grad.addColorStop(0, isVisited ? "#c6ffe8" : "#91ebd0");
+        grad.addColorStop(1, isVisited ? "#2d8f6e" : "#256e57");
       }
 
       ctx.fillStyle = grad;
@@ -300,22 +476,18 @@ export class JadeBobbin {
       ctx.arc(0, 0, n.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gold rim
-      ctx.strokeStyle = n.type === "anchor" ? "#fff0c4" : "rgba(232, 200, 125, 0.85)";
+      ctx.strokeStyle = n.type === "anchor" || isActive ? "#fff0c4" : "rgba(232, 200, 125, 0.85)";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Thread winding groove ring
       ctx.strokeStyle = "rgba(18, 48, 38, 0.5)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, n.radius - 6, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Distinct center glyph by node type
       ctx.fillStyle = n.type === "anchor" ? "#3b2808" : "#102a22";
       if (n.type === "lotus") {
-        // 4-petal diamond star
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
           const r = i % 2 === 0 ? 7 : 3;

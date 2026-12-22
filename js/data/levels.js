@@ -16,6 +16,7 @@ export const LEVEL_CONFIGS = [
     level: 1,
     name: "Dawn Jade",
     subtitle: "Four-Point Courtyard",
+    spoolCapacity: 780,
     nodes: [
       { id: "n1", x: 0.22, y: 0.5, type: "anchor", label: "I" },
       { id: "n2", x: 0.5, y: 0.24, type: "spool", label: "II" },
@@ -35,6 +36,7 @@ export const LEVEL_CONFIGS = [
     level: 2,
     name: "Morning Mist",
     subtitle: "Twin Lantern Arch",
+    spoolCapacity: 860,
     nodes: [
       { id: "n1", x: 0.18, y: 0.68, type: "anchor", label: "I" },
       { id: "n2", x: 0.34, y: 0.28, type: "spool", label: "II" },
@@ -60,6 +62,7 @@ export const LEVEL_CONFIGS = [
     level: 3,
     name: "Golden Lotus",
     subtitle: "Imperial Bloom",
+    spoolCapacity: 980,
     nodes: [
       { id: "n1", x: 0.5, y: 0.5, type: "lotus", label: "C" },
       { id: "n2", x: 0.5, y: 0.18, type: "anchor", label: "I" },
@@ -86,6 +89,7 @@ export const LEVEL_CONFIGS = [
     level: 4,
     name: "Dusk Lantern",
     subtitle: "Bridge of Six Spools",
+    spoolCapacity: 1080,
     nodes: [
       { id: "n1", x: 0.16, y: 0.5, type: "anchor", label: "I" },
       { id: "n2", x: 0.36, y: 0.22, type: "spool", label: "II" },
@@ -116,6 +120,7 @@ export const LEVEL_CONFIGS = [
     level: 5,
     name: "Moonlit Terrace",
     subtitle: "Grand Jade Lattice",
+    spoolCapacity: 1220,
     nodes: [
       { id: "n1", x: 0.16, y: 0.3, type: "anchor", label: "I" },
       { id: "n2", x: 0.16, y: 0.7, type: "spool", label: "II" },
