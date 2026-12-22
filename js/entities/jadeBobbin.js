@@ -350,6 +350,10 @@ export class JadeBobbin {
     const check = this._validateConnection(currentId, hit.id);
     if (!check.valid) {
       this.stats.invalidAttempts += 1;
+      if (check.isHazard) {
+        this.totalScore = Math.max(0, this.totalScore - 25);
+        this.tension = Math.min(1, this.tension + 0.08);
+      }
       this._setFeedback(check.reason, "#f29494", 2.2);
       return;
     }
@@ -477,12 +481,23 @@ export class JadeBobbin {
     // Check collision against tablet hazard studs & moving garden obstacles
     for (const h of this.hazards) {
       if (this._segmentHitsCircle(a.px, a.py, b.px, b.py, h.px, h.py, h.r)) {
-        return { valid: false, reason: "Hazard stud in the way — choose a clear path." };
+        return {
+          valid: false,
+          isHazard: true,
+          reason:
+            h.kind === "stone"
+              ? "Cracking stone counterweight blocked path (-25 pts)!"
+              : "Hazard stud blocked path (-25 pts)!",
+        };
       }
     }
     for (const m of this.movingHazards) {
       if (this._segmentHitsCircle(a.px, a.py, b.px, b.py, m.px, m.py, m.r)) {
-        return { valid: false, reason: "Moving garden vine blocking path — wait for it to pass." };
+        return {
+          valid: false,
+          isHazard: true,
+          reason: "Moving garden vine blocked path (-25 pts) — wait to pass!",
+        };
       }
     }
 
