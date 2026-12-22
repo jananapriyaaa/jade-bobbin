@@ -13,6 +13,11 @@ export class BootScene {
     this.garden = new GardenEnvironment(width, height);
     this.bobbin = new JadeBobbin(width, height);
     this._prevKeys = new Set();
+    this.hoveredButton = null;
+    this.buttons = [
+      { id: "undo", label: "Undo (Z)", x: 32, y: this.height - 84, w: 140, h: 42 },
+      { id: "reset", label: "Reset (R)", x: 188, y: this.height - 84, w: 140, h: 42 },
+    ];
   }
 
   update(dt, elapsed, input) {
@@ -28,11 +33,26 @@ export class BootScene {
 
       this._handleEdgeKey(input, "KeyR", () => this.bobbin.resetWinding());
       this._handleEdgeKey(input, "KeyZ", () => this.bobbin.undoLastSegment());
+      this._handleEdgeKey(input, "KeyU", () => this.bobbin.undoLastSegment());
       this._handleEdgeKey(input, "Backspace", () => this.bobbin.undoLastSegment());
+      this._handleEdgeKey(input, "ArrowRight", () => this.bobbin.cycleFocus(1));
+      this._handleEdgeKey(input, "ArrowDown", () => this.bobbin.cycleFocus(1));
+      this._handleEdgeKey(input, "ArrowLeft", () => this.bobbin.cycleFocus(-1));
+      this._handleEdgeKey(input, "ArrowUp", () => this.bobbin.cycleFocus(-1));
+      this._handleEdgeKey(input, "Tab", () => this.bobbin.cycleFocus(1));
+      this._handleEdgeKey(input, "Space", () => {
+        if (this.bobbin.completed) {
+          this.setLevel((this.garden.theme.id % CONFIG.LEVEL_THEMES.length) + 1);
+        } else {
+          this.bobbin.windToFocused();
+        }
+      });
       this._handleEdgeKey(input, "Enter", () => {
         if (this.bobbin.completed) {
           const next = (this.garden.theme.id % CONFIG.LEVEL_THEMES.length) + 1;
           this.setLevel(next);
+        } else {
+          this.bobbin.windToFocused();
         }
       });
     }
@@ -52,11 +72,32 @@ export class BootScene {
     this.bobbin.loadLevel(levelNumber);
   }
 
+  _hitButton(x, y) {
+    for (const b of this.buttons) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        return b;
+      }
+    }
+    return null;
+  }
+
   handlePointerMove(x, y) {
-    this.bobbin.handlePointerMove(x, y);
+    const overBtn = this._hitButton(x, y);
+    this.hoveredButton = overBtn ? overBtn.id : null;
+    const overNode = this.bobbin.handlePointerMove(x, y);
+    const canvas = document.getElementById("game-canvas");
+    if (canvas) {
+      canvas.style.cursor = overBtn || overNode ? "pointer" : "default";
+    }
   }
 
   handlePointerDown(x, y) {
+    const btn = this._hitButton(x, y);
+    if (btn) {
+      if (btn.id === "undo") this.bobbin.undoLastSegment();
+      else if (btn.id === "reset") this.bobbin.resetWinding();
+      return;
+    }
     this.bobbin.handlePointerDown(x, y);
   }
 
@@ -64,8 +105,30 @@ export class BootScene {
     this.garden.render(ctx, elapsed);
     this._renderReferenceCard(ctx, elapsed);
     this.bobbin.render(ctx, elapsed);
+    this._renderActionButtons(ctx);
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
+  }
+
+  _renderActionButtons(ctx) {
+    ctx.save();
+    for (const b of this.buttons) {
+      const hovered = this.hoveredButton === b.id;
+      ctx.fillStyle = hovered ? "rgba(42, 108, 86, 0.92)" : "rgba(12, 30, 24, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 10);
+      ctx.fill();
+      ctx.strokeStyle = hovered ? "#f5d88c" : "rgba(142, 240, 201, 0.4)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = CONFIG.COLORS.textPrimary;
+      ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
+    }
+    ctx.restore();
   }
 
   _renderReferenceCard(ctx, elapsed) {

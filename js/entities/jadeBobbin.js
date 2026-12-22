@@ -30,6 +30,7 @@ export class JadeBobbin {
     this.correctCount = 0;
     this.incorrectCount = 0;
     this.hoveredNodeId = null;
+    this.focusedNodeId = null;
     this.pointer = { x: 0, y: 0, active: false };
 
     this.spoolCapacity = 800;
@@ -96,6 +97,7 @@ export class JadeBobbin {
     const anchor = this.nodes.find((n) => n.type === "anchor") || this.nodes[0];
     this.sequence = anchor ? [anchor.id] : [];
     this.woundEdges = new Set();
+    this.focusedNodeId = null;
     this.completed = false;
     this.spoolDepleted = false;
     this.efficiencyStars = 0;
@@ -180,12 +182,52 @@ export class JadeBobbin {
     }
   }
 
+  getAdjacentCandidateIds() {
+    const activeId = this.activeNodeId;
+    if (!activeId) return [];
+    const ids = [];
+    for (const e of this.edges) {
+      if (this.woundEdges.has(e.key)) continue;
+      if (e.a === activeId) ids.push(e.b);
+      else if (e.b === activeId) ids.push(e.a);
+    }
+    return ids;
+  }
+
+  cycleFocus(direction = 1) {
+    const candidates = this.getAdjacentCandidateIds();
+    if (candidates.length === 0) {
+      this.focusedNodeId = null;
+      return;
+    }
+    const idx = candidates.indexOf(this.focusedNodeId);
+    const nextIdx = idx === -1 ? 0 : (idx + direction + candidates.length) % candidates.length;
+    this.focusedNodeId = candidates[nextIdx];
+    const node = this.nodeMap.get(this.focusedNodeId);
+    if (node) {
+      this._setFeedback(`Selected node ${node.label} — press Space to wind.`, "#8ef0c9", 1.5);
+    }
+  }
+
+  windToFocused() {
+    if (!this.focusedNodeId) {
+      this.cycleFocus(1);
+      return;
+    }
+    const target = this.nodeMap.get(this.focusedNodeId);
+    if (!target) return;
+    this.handlePointerDown(target.px, target.py);
+    this.focusedNodeId = null;
+  }
+
   handlePointerMove(x, y) {
     this.pointer.x = x;
     this.pointer.y = y;
     this.pointer.active = true;
     const hit = this._findNodeAt(x, y);
     this.hoveredNodeId = hit ? hit.id : null;
+    if (hit) this.focusedNodeId = hit.id;
+    return Boolean(hit);
   }
 
   handlePointerDown(x, y) {
@@ -468,11 +510,12 @@ export class JadeBobbin {
   }
 
   _drawPreviewThread(ctx) {
-    if (this.completed || !this.hoveredNodeId || this.hoveredNodeId === this.activeNodeId) {
+    const targetId = this.hoveredNodeId || this.focusedNodeId;
+    if (this.completed || !targetId || targetId === this.activeNodeId) {
       return;
     }
     const from = this.nodeMap.get(this.activeNodeId);
-    const to = this.nodeMap.get(this.hoveredNodeId);
+    const to = this.nodeMap.get(targetId);
     if (!from || !to) return;
 
     const check = this._validateConnection(from.id, to.id);
@@ -543,6 +586,7 @@ export class JadeBobbin {
     const activeId = this.activeNodeId;
     for (const n of this.nodes) {
       const isHovered = this.hoveredNodeId === n.id;
+      const isFocused = this.focusedNodeId === n.id;
       const isActive = activeId === n.id;
       const isVisited = this.sequence.includes(n.id);
       const pulse = Math.sin(elapsed * 3.0 + n.px * 0.02) * 1.8;
@@ -550,10 +594,10 @@ export class JadeBobbin {
       ctx.save();
       ctx.translate(n.px, n.py);
 
-      // Active tip or hover ring
-      if (isActive || isHovered) {
+      // Active tip, keyboard focus, or hover ring
+      if (isActive || isHovered || isFocused) {
         ctx.strokeStyle = isActive ? "#f5d88c" : "#8ef0c9";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = isFocused && !isActive ? 3.5 : 3;
         ctx.beginPath();
         ctx.arc(0, 0, n.radius + 7 + (isActive ? pulse : 0), 0, Math.PI * 2);
         ctx.stroke();
