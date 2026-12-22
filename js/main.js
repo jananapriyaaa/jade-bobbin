@@ -15,7 +15,6 @@ const loop = new GameLoop({
   },
   render(_dt, elapsed) {
     renderer.clear();
-    renderer.drawBackdropGrid();
     scene.render(renderer.ctx, elapsed);
   },
 });
