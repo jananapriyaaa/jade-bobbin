@@ -60,14 +60,18 @@ export const LEVEL_CONFIGS = [
   },
   {
     level: 3,
-    name: "Golden Lotus",
+    name: "The Tangled Garden",
     subtitle: "Imperial Bloom",
-    objective: "Trace the Imperial Lotus crest from I to V.",
-    spoolCapacity: 980,
+    objective: "Plan around moving vines & trace the Lotus crest from I to V.",
+    spoolCapacity: 840,
+    shadowHazard: { delay: 2.8, speed: 0.72 },
     targetPattern: ["n2", "n3", "n4", "n5", "n6"],
     hazards: [
-      { x: 0.5, y: 0.34, r: 11 },
-      { x: 0.5, y: 0.68, r: 11 },
+      { x: 0.5, y: 0.34, r: 11, kind: "stone" },
+      { x: 0.5, y: 0.68, r: 11, kind: "stone" },
+    ],
+    movingHazards: [
+      { x1: 0.34, y1: 0.52, x2: 0.66, y2: 0.52, r: 13, speed: 0.65 },
     ],
     nodes: [
       { id: "n1", x: 0.5, y: 0.5, type: "lotus", label: "C" },

@@ -40,6 +40,7 @@ export class JadeBobbin {
     this.spoolDepleted = false;
     this.gameState = "playing"; // "playing" | "completed" | "failed_spool" | "failed_shadow"
     this.hazards = [];
+    this.movingHazards = [];
     this.shadowConfig = null;
     this.shadowElapsed = 0;
     this.shadowProgress = 0; // index along this.sequence
@@ -111,6 +112,17 @@ export class JadeBobbin {
       py: this.y + this.innerPadY + h.y * areaH,
       r: h.r || 11,
       kind: h.kind || "stud",
+    }));
+    this.movingHazards = (cfg.movingHazards || []).map((m, i) => ({
+      ax: this.x + this.innerPadX + m.x1 * areaW,
+      ay: this.y + this.innerPadY + m.y1 * areaH,
+      bx: this.x + this.innerPadX + m.x2 * areaW,
+      by: this.y + this.innerPadY + m.y2 * areaH,
+      px: this.x + this.innerPadX + m.x1 * areaW,
+      py: this.y + this.innerPadY + m.y1 * areaH,
+      r: m.r || 13,
+      speed: m.speed || 0.7,
+      phase: i * 1.4,
     }));
 
     this.resetWinding();
@@ -232,6 +244,14 @@ export class JadeBobbin {
       if (prog < 1) {
         this.segmentProgress.set(key, Math.min(1, prog + windSpeed * dt));
       }
+    }
+
+    // Smoothly oscillate moving garden obstacles
+    for (const m of this.movingHazards) {
+      m.phase += m.speed * dt;
+      const t = 0.5 + 0.5 * Math.sin(m.phase);
+      m.px = m.ax + (m.bx - m.ax) * t;
+      m.py = m.ay + (m.by - m.ay) * t;
     }
 
     // Trailing shadow hazard: retraces player's previous path after delay
@@ -454,10 +474,15 @@ export class JadeBobbin {
       }
     }
 
-    // Check collision against tablet hazard studs
+    // Check collision against tablet hazard studs & moving garden obstacles
     for (const h of this.hazards) {
       if (this._segmentHitsCircle(a.px, a.py, b.px, b.py, h.px, h.py, h.r)) {
         return { valid: false, reason: "Hazard stud in the way — choose a clear path." };
+      }
+    }
+    for (const m of this.movingHazards) {
+      if (this._segmentHitsCircle(a.px, a.py, b.px, b.py, m.px, m.py, m.r)) {
+        return { valid: false, reason: "Moving garden vine blocking path — wait for it to pass." };
       }
     }
 
@@ -595,6 +620,44 @@ export class JadeBobbin {
       }
       ctx.restore();
     }
+
+    // Moving garden vine obstacles
+    for (const m of this.movingHazards) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(124, 230, 160, 0.18)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(m.ax, m.ay);
+      ctx.lineTo(m.bx, m.by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.translate(m.px, m.py);
+      ctx.fillStyle = "rgba(74, 148, 92, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2d5938";
+      ctx.strokeStyle = "#a3e89c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Leaf cross mark
+      ctx.strokeStyle = "#e8f7d2";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-m.r * 0.45, 0);
+      ctx.lineTo(m.r * 0.45, 0);
+      ctx.moveTo(0, -m.r * 0.45);
+      ctx.lineTo(0, m.r * 0.45);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   _drawTabletBase(ctx) {
@@ -708,6 +771,44 @@ export class JadeBobbin {
       ctx.beginPath();
       ctx.moveTo(a.px, a.py);
       ctx.lineTo(b.px, b.py);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Moving garden vine obstacles
+    for (const m of this.movingHazards) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(124, 230, 160, 0.18)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(m.ax, m.ay);
+      ctx.lineTo(m.bx, m.by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.translate(m.px, m.py);
+      ctx.fillStyle = "rgba(74, 148, 92, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2d5938";
+      ctx.strokeStyle = "#a3e89c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Leaf cross mark
+      ctx.strokeStyle = "#e8f7d2";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-m.r * 0.45, 0);
+      ctx.lineTo(m.r * 0.45, 0);
+      ctx.moveTo(0, -m.r * 0.45);
+      ctx.lineTo(0, m.r * 0.45);
       ctx.stroke();
       ctx.restore();
     }
@@ -890,6 +991,44 @@ export class JadeBobbin {
         ctx.fillText(n.label, 0, 0.5);
       }
 
+      ctx.restore();
+    }
+
+    // Moving garden vine obstacles
+    for (const m of this.movingHazards) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(124, 230, 160, 0.18)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(m.ax, m.ay);
+      ctx.lineTo(m.bx, m.by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.translate(m.px, m.py);
+      ctx.fillStyle = "rgba(74, 148, 92, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2d5938";
+      ctx.strokeStyle = "#a3e89c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Leaf cross mark
+      ctx.strokeStyle = "#e8f7d2";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-m.r * 0.45, 0);
+      ctx.lineTo(m.r * 0.45, 0);
+      ctx.moveTo(0, -m.r * 0.45);
+      ctx.lineTo(0, m.r * 0.45);
+      ctx.stroke();
       ctx.restore();
     }
   }
