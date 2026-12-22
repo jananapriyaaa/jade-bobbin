@@ -118,9 +118,48 @@ export class BootScene {
     this.garden.render(ctx, elapsed);
     this._renderReferenceCard(ctx, elapsed);
     this.bobbin.render(ctx, elapsed);
+    this._renderTutorialCallout(ctx, elapsed);
     this._renderActionButtons(ctx);
     this._renderTopHud(ctx);
     this._renderBottomHud(ctx);
+  }
+
+  _renderTutorialCallout(ctx, elapsed) {
+    const cfg = this.bobbin.config;
+    if (!cfg.tutorial || this.bobbin.completed) return;
+
+    const targetNode = this.bobbin.nodes.find((n) => n.type === "seal");
+    if (!targetNode) return;
+
+    const bob = Math.sin(elapsed * 3.5) * 4;
+    const bx = targetNode.px;
+    const by = targetNode.py - targetNode.radius - 32 + bob;
+
+    ctx.save();
+    // Subtle pill prompt above the destination node
+    ctx.fillStyle = "rgba(12, 30, 24, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(bx - 66, by - 16, 132, 24, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#f5d88c";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f5d88c";
+    ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("Click here to wind", bx, by - 4);
+
+    // Downward pointer arrow
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by + 8);
+    ctx.lineTo(bx + 5, by + 8);
+    ctx.lineTo(bx, by + 15);
+    ctx.closePath();
+    ctx.fillStyle = "#f5d88c";
+    ctx.fill();
+    ctx.restore();
   }
 
   _renderActionButtons(ctx) {
