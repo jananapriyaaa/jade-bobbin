@@ -6,10 +6,16 @@ export default function Controls({
   onPauseToggle,
   onRestart,
   onSelectLevel,
+  onBackToMenu,
 }) {
   return (
     <div className="controls">
       <div className="button-row">
+        {onBackToMenu && (
+          <button type="button" className="btn" onClick={onBackToMenu}>
+            Menu
+          </button>
+        )}
         {status === 'idle' && (
           <button type="button" className="btn btn-primary" onClick={onStart}>
             Start Game
