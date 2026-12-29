@@ -150,6 +150,15 @@ export default function App() {
             feedback={feedback}
           />
 
+          {currentLevel.tutorial && (
+            <div className="tutorial-strip" role="note">
+              <span><strong>1.</strong> Select a bobbin node</span>
+              <span><strong>2.</strong> Wind thread to the next node</span>
+              <span><strong>3.</strong> Complete the seam pattern</span>
+              <span className="tutorial-safe">Safe stage — no hazards or cracking counterweights</span>
+            </div>
+          )}
+
           <div className="canvas-frame">
             <GameCanvas
               key={`${levelIndex}-${runId}`}

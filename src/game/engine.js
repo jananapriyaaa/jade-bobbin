@@ -665,6 +665,57 @@ function drawNodes(ctx, state, time) {
   }
 }
 
+function drawTutorialOverlay(ctx, state, time) {
+  if (!state.tutorial || state.completed || state.nodes.length < 2) return;
+
+  const first = state.nodes[0];
+  const second = state.nodes[1];
+  const target = state.selectedNodeId === first.id ? second : first;
+  const label =
+    state.selectedNodeId === first.id
+      ? 'Step 2: Click Bobbin B to wind the seam'
+      : 'Step 1: Click Bobbin A to select it';
+
+  const pulse = 0.55 + 0.45 * Math.sin(time * 0.006);
+  const beaconRadius = 30 + 9 * Math.sin(time * 0.005);
+
+  ctx.save();
+  // Pulsing golden guide beacon on the next node to click
+  ctx.beginPath();
+  ctx.arc(target.x, target.y, beaconRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(253, 230, 138, ${pulse})`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Gentle floating arrow above the target node
+  const arrowY = target.y - 46 + Math.sin(time * 0.006) * 4;
+  ctx.beginPath();
+  ctx.moveTo(target.x, arrowY + 12);
+  ctx.lineTo(target.x - 8, arrowY);
+  ctx.lineTo(target.x + 8, arrowY);
+  ctx.closePath();
+  ctx.fillStyle = `rgba(253, 230, 138, ${pulse})`;
+  ctx.fill();
+
+  // Concise on-canvas tutorial pill
+  ctx.font = '600 13px system-ui, sans-serif';
+  const textWidth = ctx.measureText(label).width;
+  const pillW = textWidth + 28;
+  const pillX = (CANVAS_WIDTH - pillW) / 2;
+  const pillY = 42;
+  drawRoundedRect(ctx, pillX, pillY, pillW, 30, 15);
+  ctx.fillStyle = 'rgba(7, 30, 24, 0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff3c4';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, CANVAS_WIDTH / 2, pillY + 20);
+  ctx.restore();
+}
+
 export function renderGame(ctx, state, time = 0) {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   if (state.theme === 'jade-garden') {
@@ -676,4 +727,5 @@ export function renderGame(ctx, state, time = 0) {
   drawConnections(ctx, state, time);
   drawEffects(ctx, state, time);
   drawNodes(ctx, state, time);
+  drawTutorialOverlay(ctx, state, time);
 }

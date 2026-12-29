@@ -4,6 +4,8 @@ export const LEVELS = [
     name: 'Level 1: Jade Garden Introduction',
     description: 'Connect Bobbin A to Bobbin B with a single golden silk thread.',
     theme: 'jade-garden',
+    tutorial: true,
+    hazardsEnabled: false,
     threadMultiplier: 2.2,
     // Two clean jade tables framing the single beginner connection
     jadeTables: [
