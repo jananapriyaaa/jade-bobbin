@@ -485,6 +485,106 @@ function drawShadowGardenBackground(ctx, time) {
   ctx.strokeRect(14, 14, CANVAS_WIDTH - 28, CANVAS_HEIGHT - 28);
 }
 
+function drawImperialSanctuaryBackground(ctx, time) {
+  // Rich royal emerald-gold twilight gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+  bg.addColorStop(0, '#0a1f1b');
+  bg.addColorStop(0.45, '#12382f');
+  bg.addColorStop(1, '#081a16');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Grand golden sanctuary radiance
+  const aura = ctx.createRadialGradient(
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT * 0.48,
+    30,
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT * 0.48,
+    460
+  );
+  aura.addColorStop(0, 'rgba(242, 209, 107, 0.22)');
+  aura.addColorStop(0.5, 'rgba(16, 185, 129, 0.14)');
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Symmetrical turquoise-jade water channels along both sides
+  const shimmer = 0.22 + 0.12 * Math.sin(time * 0.0025);
+  const canals = [
+    [42, 20, 62, CANVAS_HEIGHT - 40],
+    [CANVAS_WIDTH - 104, 20, 62, CANVAS_HEIGHT - 40],
+  ];
+  for (const [cx, cy, cw, ch] of canals) {
+    const water = ctx.createLinearGradient(cx, cy, cx + cw, cy);
+    water.addColorStop(0, 'rgba(13, 148, 136, 0.18)');
+    water.addColorStop(0.5, `rgba(94, 234, 212, ${shimmer})`);
+    water.addColorStop(1, 'rgba(13, 148, 136, 0.18)');
+    ctx.fillStyle = water;
+    ctx.fillRect(cx, cy, cw, ch);
+
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx, cy, cw, ch);
+  }
+
+  // Ancient golden-roofed temple silhouettes on upper horizon
+  ctx.save();
+  ctx.fillStyle = 'rgba(12, 34, 29, 0.85)';
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+  ctx.lineWidth = 1.5;
+  // Center main temple roof
+  ctx.beginPath();
+  ctx.moveTo(290, 82);
+  ctx.quadraticCurveTo(400, 26, 510, 82);
+  ctx.lineTo(486, 86);
+  ctx.quadraticCurveTo(400, 44, 314, 86);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Twin glowing jade guardian statues flanking the terrace
+  const statues = [
+    [73, 185],
+    [CANVAS_WIDTH - 73, 185],
+  ];
+  for (const [sx, sy] of statues) {
+    const pulse = 0.72 + 0.22 * Math.sin(time * 0.003);
+    const halo = ctx.createRadialGradient(sx, sy, 4, sx, sy, 44);
+    halo.addColorStop(0, `rgba(52, 211, 153, ${0.55 * pulse})`);
+    halo.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 44, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pedestal
+    ctx.fillStyle = '#1f3f35';
+    ctx.fillRect(sx - 16, sy + 18, 32, 16);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(sx - 16, sy + 18, 32, 16);
+
+    // Statue silhouette
+    ctx.beginPath();
+    ctx.arc(sx, sy - 6, 12, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(110, 231, 183, ${0.88 * pulse})`;
+    ctx.fill();
+    ctx.strokeStyle = '#fff3c4';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Grand double golden imperial borders
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(12, 12, CANVAS_WIDTH - 24, CANVAS_HEIGHT - 24);
+  ctx.strokeStyle = 'rgba(242, 209, 107, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(20, 20, CANVAS_WIDTH - 40, CANVAS_HEIGHT - 40);
+}
+
 function drawGardenBackground(ctx, time) {
   const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   bg.addColorStop(0, '#09261e');
@@ -1015,6 +1115,8 @@ export function renderGame(ctx, state, time = 0) {
     drawJadeGardenBackground(ctx, time);
   } else if (state.theme === 'shadow-garden') {
     drawShadowGardenBackground(ctx, time);
+  } else if (state.theme === 'imperial-sanctuary') {
+    drawImperialSanctuaryBackground(ctx, time);
   } else {
     drawGardenBackground(ctx, time);
   }

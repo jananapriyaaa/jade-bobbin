@@ -52,4 +52,35 @@ export const LEVELS = [
       { id: 'cw2', x: 519, y: 311, width: 76, height: 64, phaseOffset: 4000 },
     ],
   },
+  {
+    id: 3,
+    name: 'Level 3: Imperial Jade Sanctuary',
+    description: 'Complete the grand sanctuary seal across the gilded jade terrace.',
+    theme: 'imperial-sanctuary',
+    hazardsEnabled: true,
+    threadMultiplier: 1.45,
+    jadeTables: [
+      { id: 't1', x: 150, y: 95, width: 500, height: 310, label: 'Sanctuary Dais' },
+    ],
+    nodes: [
+      { id: 'n1', x: 400, y: 135, type: 'bobbin', color: '#f2d16b', label: 'A' },
+      { id: 'n2', x: 565, y: 215, type: 'bobbin', color: '#f59e0b', label: 'B' },
+      { id: 'n3', x: 510, y: 350, type: 'bobbin', color: '#f2d16b', label: 'C' },
+      { id: 'n4', x: 290, y: 350, type: 'bobbin', color: '#f2d16b', label: 'D' },
+      { id: 'n5', x: 235, y: 215, type: 'bobbin', color: '#f59e0b', label: 'E' },
+    ],
+    guides: [
+      ['n1', 'n2'],
+      ['n2', 'n3'],
+      ['n3', 'n4'],
+      ['n4', 'n5'],
+      ['n5', 'n1'],
+      ['n1', 'n3'],
+      ['n1', 'n4'],
+    ],
+    counterweights: [
+      { id: 'cw1', x: 168, y: 318, width: 70, height: 58, phaseOffset: 0 },
+      { id: 'cw2', x: 562, y: 318, width: 70, height: 58, phaseOffset: 4000 },
+    ],
+  },
 ];
