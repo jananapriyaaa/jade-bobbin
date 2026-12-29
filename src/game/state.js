@@ -13,6 +13,9 @@ export function createInitialGameState(level) {
     connections: new Set(),
     selectedNodeId: null,
     hoveredNodeId: null,
+    focusedNodeId: level.nodes[0]?.id ?? null,
+    pointerPos: null,
+    effects: [],
     score: 0,
     completed: false,
   };

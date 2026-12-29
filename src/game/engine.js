@@ -12,6 +12,52 @@ function getNodeRadius(node) {
   return node.type === 'bobbin' ? BOBBIN_RADIUS : POINT_RADIUS;
 }
 
+function spawnRipple(state, x, y, color = '#f5d77f') {
+  state.effects.push({
+    x,
+    y,
+    color,
+    startTime: performance.now(),
+    duration: 420,
+  });
+}
+
+function activateNode(state, target, callbacks) {
+  if (state.completed || !target) return;
+
+  state.focusedNodeId = target.id;
+
+  if (!state.selectedNodeId) {
+    state.selectedNodeId = target.id;
+    spawnRipple(state, target.x, target.y, '#6ee7b7');
+    return;
+  }
+
+  if (state.selectedNodeId === target.id) {
+    state.selectedNodeId = null;
+    return;
+  }
+
+  const key = makeEdgeKey(state.selectedNodeId, target.id);
+  const guideExists = state.guides.some((guide) => guide.key === key);
+
+  if (guideExists && !state.connections.has(key)) {
+    state.connections.add(key);
+    state.score += 100;
+    spawnRipple(state, target.x, target.y, '#f5d77f');
+    callbacks.onScoreChange(state.score);
+
+    if (state.connections.size === state.guides.length) {
+      state.completed = true;
+      callbacks.onLevelComplete();
+    }
+  } else {
+    spawnRipple(state, target.x, target.y, '#6ee7b7');
+  }
+
+  state.selectedNodeId = target.id;
+}
+
 export function findNodeAt(state, x, y) {
   for (let i = state.nodes.length - 1; i >= 0; i -= 1) {
     const node = state.nodes[i];
@@ -26,9 +72,18 @@ export function findNodeAt(state, x, y) {
 }
 
 export function handleBoardHover(state, x, y) {
+  state.pointerPos = { x, y };
   const node = findNodeAt(state, x, y);
   state.hoveredNodeId = node ? node.id : null;
+  if (node) {
+    state.focusedNodeId = node.id;
+  }
   return Boolean(node);
+}
+
+export function handleBoardLeave(state) {
+  state.hoveredNodeId = null;
+  state.pointerPos = null;
 }
 
 export function handleBoardClick(state, x, y, callbacks) {
@@ -40,31 +95,47 @@ export function handleBoardClick(state, x, y, callbacks) {
     return;
   }
 
-  if (!state.selectedNodeId) {
-    state.selectedNodeId = clicked.id;
-    return;
+  activateNode(state, clicked, callbacks);
+}
+
+export function handleBoardKeyDown(state, event, callbacks) {
+  if (state.completed || state.nodes.length === 0) return false;
+
+  const key = event.key;
+  const currentIndex = Math.max(
+    0,
+    state.nodes.findIndex((node) => node.id === state.focusedNodeId)
+  );
+
+  if (key === 'Tab' || key === 'ArrowRight' || key === 'ArrowDown' || key === 'd' || key === 's') {
+    event.preventDefault();
+    const step = key === 'Tab' && event.shiftKey ? -1 : 1;
+    const nextIndex = (currentIndex + step + state.nodes.length) % state.nodes.length;
+    state.focusedNodeId = state.nodes[nextIndex].id;
+    return true;
   }
 
-  if (state.selectedNodeId === clicked.id) {
+  if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'a' || key === 'w') {
+    event.preventDefault();
+    const nextIndex = (currentIndex - 1 + state.nodes.length) % state.nodes.length;
+    state.focusedNodeId = state.nodes[nextIndex].id;
+    return true;
+  }
+
+  if (key === 'Enter' || key === ' ') {
+    event.preventDefault();
+    const target = state.nodes[currentIndex];
+    activateNode(state, target, callbacks);
+    return true;
+  }
+
+  if (key === 'Escape') {
+    event.preventDefault();
     state.selectedNodeId = null;
-    return;
+    return true;
   }
 
-  const key = makeEdgeKey(state.selectedNodeId, clicked.id);
-  const guideExists = state.guides.some((guide) => guide.key === key);
-
-  if (guideExists && !state.connections.has(key)) {
-    state.connections.add(key);
-    state.score += 100;
-    callbacks.onScoreChange(state.score);
-
-    if (state.connections.size === state.guides.length) {
-      state.completed = true;
-      callbacks.onLevelComplete();
-    }
-  }
-
-  state.selectedNodeId = clicked.id;
+  return false;
 }
 
 function drawRoundedRect(ctx, x, y, width, height, radius) {
@@ -82,7 +153,6 @@ function drawRoundedRect(ctx, x, y, width, height, radius) {
 }
 
 function drawGardenBackground(ctx, time) {
-  // Deep imperial jade gradient
   const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   bg.addColorStop(0, '#09261e');
   bg.addColorStop(0.5, '#0e372c');
@@ -90,7 +160,6 @@ function drawGardenBackground(ctx, time) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Soft warm center glow
   const glow = ctx.createRadialGradient(
     CANVAS_WIDTH / 2,
     CANVAS_HEIGHT / 2,
@@ -105,7 +174,6 @@ function drawGardenBackground(ctx, time) {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Subtle courtyard tile grid
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.06)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= CANVAS_WIDTH; x += 50) {
@@ -121,12 +189,10 @@ function drawGardenBackground(ctx, time) {
     ctx.stroke();
   }
 
-  // Decorative outer gold border
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
   ctx.lineWidth = 2;
   ctx.strokeRect(14, 14, CANVAS_WIDTH - 28, CANVAS_HEIGHT - 28);
 
-  // Gentle floating golden garden motes
   const motes = [
     [70, 60, 0.0],
     [730, 80, 1.3],
@@ -146,14 +212,12 @@ function drawGardenBackground(ctx, time) {
 
 function drawJadeTables(ctx, tables) {
   for (const table of tables) {
-    // Soft table shadow
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     drawRoundedRect(ctx, table.x + 4, table.y + 6, table.width, table.height, 14);
     ctx.fill();
     ctx.restore();
 
-    // Carved jade slab fill
     const slab = ctx.createLinearGradient(table.x, table.y, table.x, table.y + table.height);
     slab.addColorStop(0, '#165242');
     slab.addColorStop(0.5, '#114134');
@@ -162,18 +226,15 @@ function drawJadeTables(ctx, tables) {
     drawRoundedRect(ctx, table.x, table.y, table.width, table.height, 14);
     ctx.fill();
 
-    // Outer gold trim
     ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Inner bevel line
     ctx.strokeStyle = 'rgba(167, 243, 208, 0.16)';
     ctx.lineWidth = 1;
     drawRoundedRect(ctx, table.x + 8, table.y + 8, table.width - 16, table.height - 16, 9);
     ctx.stroke();
 
-    // Subtle table label
     if (table.label) {
       ctx.font = '600 11px Georgia, serif';
       ctx.fillStyle = 'rgba(235, 210, 140, 0.6)';
@@ -181,7 +242,6 @@ function drawJadeTables(ctx, tables) {
       ctx.fillText(table.label.toUpperCase(), table.x + table.width / 2, table.y + 24);
     }
 
-    // Corner gold studs
     const inset = 13;
     const corners = [
       [table.x + inset, table.y + inset],
@@ -199,7 +259,6 @@ function drawJadeTables(ctx, tables) {
 }
 
 function drawConnections(ctx, state) {
-  // Guide paths (unconnected)
   for (const guide of state.guides) {
     if (state.connections.has(guide.key)) continue;
     const a = getNodeById(state, guide.from);
@@ -217,7 +276,6 @@ function drawConnections(ctx, state) {
     ctx.restore();
   }
 
-  // Active silk thread connections
   for (const guide of state.guides) {
     if (!state.connections.has(guide.key)) continue;
     const a = getNodeById(state, guide.from);
@@ -241,6 +299,42 @@ function drawConnections(ctx, state) {
     ctx.stroke();
     ctx.restore();
   }
+
+  // Live preview thread from selected node to hovered node or pointer
+  if (state.selectedNodeId) {
+    const fromNode = getNodeById(state, state.selectedNodeId);
+    const targetNode = state.hoveredNodeId ? getNodeById(state, state.hoveredNodeId) : null;
+    const targetPos = targetNode || state.pointerPos;
+
+    if (fromNode && targetPos && targetNode !== fromNode) {
+      ctx.save();
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = 'rgba(255, 240, 184, 0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(fromNode.x, fromNode.y);
+      ctx.lineTo(targetPos.x, targetPos.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawEffects(ctx, state, now) {
+  state.effects = state.effects.filter((fx) => now - fx.startTime < fx.duration);
+  for (const fx of state.effects) {
+    const t = (now - fx.startTime) / fx.duration;
+    const radius = 16 + t * 38;
+    const alpha = (1 - t) * 0.75;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = fx.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 3 * (1 - t) + 1;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawNodes(ctx, state, time) {
@@ -249,19 +343,29 @@ function drawNodes(ctx, state, time) {
   for (const node of state.nodes) {
     const isSelected = state.selectedNodeId === node.id;
     const isHovered = state.hoveredNodeId === node.id;
+    const isFocused = state.focusedNodeId === node.id;
     const radius = getNodeRadius(node);
 
-    // Selection or hover halo
+    if (isFocused && !isSelected && !isHovered) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, radius + 9, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(167, 243, 208, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (isSelected || isHovered) {
       ctx.beginPath();
       ctx.arc(node.x, node.y, (radius + 9) * (isSelected ? pulse : 1), 0, Math.PI * 2);
-      ctx.strokeStyle = isSelected ? '#fff0b8' : 'rgba(110, 231, 183, 0.7)';
+      ctx.strokeStyle = isSelected ? '#fff0b8' : 'rgba(110, 231, 183, 0.8)';
       ctx.lineWidth = isSelected ? 3 : 2;
       ctx.stroke();
     }
 
     if (node.type === 'bobbin') {
-      // Gold bobbin spool
       ctx.beginPath();
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
       ctx.fillStyle = node.color || '#f2d16b';
@@ -270,7 +374,6 @@ function drawNodes(ctx, state, time) {
       ctx.strokeStyle = '#fff3c4';
       ctx.stroke();
 
-      // Inner spool ring
       ctx.beginPath();
       ctx.arc(node.x, node.y, radius * 0.56, 0, Math.PI * 2);
       ctx.fillStyle = '#0e372c';
@@ -279,13 +382,11 @@ function drawNodes(ctx, state, time) {
       ctx.strokeStyle = '#d4af37';
       ctx.stroke();
 
-      // Center pin
       ctx.beginPath();
       ctx.arc(node.x, node.y, 4, 0, Math.PI * 2);
       ctx.fillStyle = '#fde68a';
       ctx.fill();
     } else {
-      // Jade connecting point socket
       ctx.beginPath();
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
       ctx.fillStyle = '#0a2920';
@@ -300,7 +401,6 @@ function drawNodes(ctx, state, time) {
       ctx.fill();
     }
 
-    // Small readable label beneath each node
     ctx.font = '600 11px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(244, 234, 210, 0.85)';
     ctx.textAlign = 'center';
@@ -313,5 +413,6 @@ export function renderGame(ctx, state, time = 0) {
   drawGardenBackground(ctx, time);
   drawJadeTables(ctx, state.jadeTables);
   drawConnections(ctx, state);
+  drawEffects(ctx, state, time);
   drawNodes(ctx, state, time);
 }

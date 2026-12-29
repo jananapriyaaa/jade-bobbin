@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { handleBoardClick, handleBoardHover, renderGame } from '../game/engine.js';
+import {
+  handleBoardClick,
+  handleBoardHover,
+  handleBoardKeyDown,
+  handleBoardLeave,
+  renderGame,
+} from '../game/engine.js';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, createInitialGameState } from '../game/state.js';
 
 function getCanvasCoords(canvas, event) {
@@ -35,6 +41,19 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
     return () => cancelAnimationFrame(animationId);
   }, [level]);
 
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (statusRef.current !== 'playing') return;
+      handleBoardKeyDown(stateRef.current, event, {
+        onScoreChange,
+        onLevelComplete,
+      });
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onScoreChange, onLevelComplete]);
+
   const handlePointerMove = (event) => {
     if (statusRef.current !== 'playing') return;
     const canvas = canvasRef.current;
@@ -53,6 +72,12 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
     });
   };
 
+  const handlePointerLeave = () => {
+    const canvas = canvasRef.current;
+    handleBoardLeave(stateRef.current);
+    canvas.style.cursor = 'default';
+  };
+
   return (
     <canvas
       ref={canvasRef}
@@ -61,6 +86,7 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
       className="game-canvas"
       onPointerMove={handlePointerMove}
       onPointerDown={handlePointerDown}
+      onPointerLeave={handlePointerLeave}
     />
   );
 }
