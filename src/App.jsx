@@ -195,11 +195,18 @@ export default function App() {
                   {status === 'levelComplete' && `Seam pattern complete · Score: ${score}`}
                   {status === 'won' && `Final score: ${score}`}
                 </p>
-                {status === 'levelComplete' && (
+                {(status === 'levelComplete' || status === 'won') && (
                   <div className="overlay-actions">
-                    <button type="button" className="btn btn-primary" onClick={handleNextLevel}>
-                      Next Level
-                    </button>
+                    {status === 'levelComplete' && (
+                      <button type="button" className="btn btn-primary" onClick={handleNextLevel}>
+                        Next Level
+                      </button>
+                    )}
+                    {status === 'won' && (
+                      <button type="button" className="btn btn-primary" onClick={handleReturnToMenu}>
+                        Main Menu
+                      </button>
+                    )}
                     <button type="button" className="btn" onClick={handleRestart}>
                       Replay
                     </button>
