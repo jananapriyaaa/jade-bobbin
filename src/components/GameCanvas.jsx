@@ -25,6 +25,7 @@ export default function GameCanvas({
   onLevelComplete,
   onProgressChange,
   onFeedback,
+  onThreadChange,
 }) {
   const canvasRef = useRef(null);
   const stateRef = useRef(createInitialGameState(level));
@@ -56,12 +57,13 @@ export default function GameCanvas({
         onLevelComplete,
         onProgressChange,
         onFeedback,
+        onThreadChange,
       });
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onScoreChange, onLevelComplete, onProgressChange, onFeedback]);
+  }, [onScoreChange, onLevelComplete, onProgressChange, onFeedback, onThreadChange]);
 
   const handlePointerMove = (event) => {
     if (statusRef.current !== 'playing') return;
@@ -80,6 +82,7 @@ export default function GameCanvas({
       onLevelComplete,
       onProgressChange,
       onFeedback,
+      onThreadChange,
     });
   };
 

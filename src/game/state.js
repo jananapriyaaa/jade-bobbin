@@ -5,7 +5,22 @@ export function makeEdgeKey(a, b) {
   return [a, b].sort().join('--');
 }
 
+export function getSegmentLength(nodeA, nodeB) {
+  if (!nodeA || !nodeB) return 0;
+  return Math.round(Math.hypot(nodeB.x - nodeA.x, nodeB.y - nodeA.y));
+}
+
+export function calculateLevelThread(level) {
+  const nodeMap = new Map(level.nodes.map((node) => [node.id, node]));
+  const required = level.guides.reduce((sum, [from, to]) => {
+    return sum + getSegmentLength(nodeMap.get(from), nodeMap.get(to));
+  }, 0);
+  // Guarantee enough thread with a 25% buffer
+  return Math.ceil(required * 1.25);
+}
+
 export function createInitialGameState(level) {
+  const threadMax = calculateLevelThread(level);
   return {
     jadeTables: level.jadeTables.map((table) => ({ ...table })),
     nodes: level.nodes.map((node) => ({ ...node })),
@@ -13,6 +28,8 @@ export function createInitialGameState(level) {
     connections: new Set(),
     threads: [],
     invalidLinks: [],
+    threadMax,
+    threadRemaining: threadMax,
     selectedNodeId: null,
     hoveredNodeId: null,
     focusedNodeId: level.nodes[0]?.id ?? null,

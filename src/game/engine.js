@@ -1,4 +1,4 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, makeEdgeKey } from './state.js';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, getSegmentLength, makeEdgeKey } from './state.js';
 
 const BOBBIN_RADIUS = 22;
 const POINT_RADIUS = 14;
@@ -42,6 +42,10 @@ function activateNode(state, target, callbacks) {
   const guideExists = state.guides.some((guide) => guide.key === key);
 
   if (guideExists && !state.connections.has(key)) {
+    const fromNode = getNodeById(state, state.selectedNodeId);
+    const cost = getSegmentLength(fromNode, target);
+    state.threadRemaining = Math.max(0, state.threadRemaining - cost);
+
     state.connections.add(key);
     state.threads.push({
       from: state.selectedNodeId,
@@ -53,6 +57,7 @@ function activateNode(state, target, callbacks) {
     state.score += 100;
     spawnRipple(state, target.x, target.y, '#f5d77f');
     callbacks.onScoreChange(state.score);
+    callbacks.onThreadChange?.(state.threadRemaining, state.threadMax);
     callbacks.onProgressChange?.(state.connections.size, state.guides.length, key);
     callbacks.onFeedback?.('correct', 'Correct seam matched!');
 

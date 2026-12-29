@@ -5,7 +5,7 @@ import Controls from './components/Controls.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import TargetPreview from './components/TargetPreview.jsx';
 import { LEVELS } from './levels/levels.js';
-import { makeEdgeKey } from './game/state.js';
+import { calculateLevelThread } from './game/state.js';
 import './App.css';
 
 export default function App() {
@@ -16,6 +16,9 @@ export default function App() {
   const [runId, setRunId] = useState(0);
   const [matchedKeys, setMatchedKeys] = useState(() => new Set());
   const [feedback, setFeedback] = useState({ type: 'idle', message: '' });
+  const initialThread = calculateLevelThread(LEVELS[0]);
+  const [threadRemaining, setThreadRemaining] = useState(initialThread);
+  const [threadMax, setThreadMax] = useState(initialThread);
   const [settings, setSettings] = useState({
     sfx: true,
     music: true,
@@ -24,10 +27,13 @@ export default function App() {
 
   const currentLevel = LEVELS[levelIndex];
 
-  const resetBoardMeta = useCallback(() => {
+  const resetBoardMeta = useCallback((nextLevelIndex = levelIndex) => {
+    const nextMax = calculateLevelThread(LEVELS[nextLevelIndex]);
     setMatchedKeys(new Set());
     setFeedback({ type: 'idle', message: '' });
-  }, []);
+    setThreadMax(nextMax);
+    setThreadRemaining(nextMax);
+  }, [levelIndex]);
 
   const handleStartFromMenu = useCallback(() => {
     setScore(0);
@@ -73,10 +79,16 @@ export default function App() {
     setFeedback({ type, message });
   }, []);
 
+  const handleThreadChange = useCallback((remaining, max) => {
+    setThreadRemaining(remaining);
+    setThreadMax(max);
+  }, []);
+
   const handleLevelComplete = useCallback(() => {
     if (levelIndex + 1 < LEVELS.length) {
-      setLevelIndex((idx) => idx + 1);
-      resetBoardMeta();
+      const nextIdx = levelIndex + 1;
+      setLevelIndex(nextIdx);
+      resetBoardMeta(nextIdx);
       setRunId((id) => id + 1);
     } else {
       setStatus('won');
@@ -86,7 +98,7 @@ export default function App() {
   const handleSelectLevel = useCallback((idx, startImmediately = false) => {
     setLevelIndex(idx);
     setScore(0);
-    resetBoardMeta();
+    resetBoardMeta(idx);
     setRunId((id) => id + 1);
     if (startImmediately) {
       setStatus('playing');
@@ -128,6 +140,8 @@ export default function App() {
             totalLevels={LEVELS.length}
             score={score}
             status={status}
+            threadRemaining={threadRemaining}
+            threadMax={threadMax}
           />
 
           <TargetPreview
@@ -145,6 +159,7 @@ export default function App() {
               onLevelComplete={handleLevelComplete}
               onProgressChange={handleProgressChange}
               onFeedback={handleFeedback}
+              onThreadChange={handleThreadChange}
             />
 
             {status !== 'playing' && (
