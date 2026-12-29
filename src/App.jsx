@@ -32,6 +32,7 @@ export default function App() {
     const nextMax = calculateLevelThread(LEVELS[nextLevelIndex]);
     setMatchedKeys(new Set());
     setFeedback({ type: 'idle', message: '' });
+    setHintTrigger(0);
     setThreadMax(nextMax);
     setThreadRemaining(nextMax);
   }, [levelIndex]);
