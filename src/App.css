@@ -1,0 +1,159 @@
+.app {
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.app-header {
+  text-align: center;
+}
+
+.app-header h1 {
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+  color: #6ee7b7;
+}
+
+.subtitle {
+  margin-top: 0.35rem;
+  color: #9ec5b6;
+  font-size: 0.95rem;
+}
+
+.game-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  background: rgba(15, 29, 25, 0.85);
+  border: 1px solid #24483c;
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #10211c;
+  border: 1px solid #1f3e34;
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+
+.hud-group {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.hud-label {
+  color: #7ea898;
+  margin-right: 0.35rem;
+}
+
+.hud-value {
+  font-weight: 600;
+  color: #ecfdf5;
+}
+
+.canvas-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #285245;
+  background: #0a1411;
+}
+
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(8, 17, 14, 0.72);
+  backdrop-filter: blur(2px);
+  text-align: center;
+  padding: 1rem;
+}
+
+.overlay h2 {
+  font-size: 1.5rem;
+  color: #a7f3d0;
+}
+
+.overlay p {
+  color: #c2dfd4;
+}
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.btn {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #2e6050;
+  background: #17342b;
+  color: #e6f4ef;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.btn:hover {
+  background: #1f473b;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: #10b981;
+  border-color: #34d399;
+  color: #052e22;
+}
+
+.btn-primary:hover {
+  background: #34d399;
+}
+
+.level-select {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #9ec5b6;
+}
+
+.level-select select {
+  background: #10211c;
+  color: #e6f4ef;
+  border: 1px solid #285245;
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+}
