@@ -543,6 +543,61 @@ function drawGardenBackground(ctx, time) {
   }
 }
 
+function drawCounterweights(ctx, state, time) {
+  if (!state.hazardsEnabled || !state.counterweights || state.counterweights.length === 0) return;
+
+  const cycleMs = 8000;
+  for (const cw of state.counterweights) {
+    const t = (time + (cw.phaseOffset || 0)) % cycleMs;
+    // 0..4200 calm, 4200..6500 warning (cracking), 6500..8000 active drop pulse
+    const isWarning = t >= 4200 && t < 6500;
+    const isActive = t >= 6500;
+    const shake = isWarning ? Math.sin(time * 0.04) * 2 : isActive ? Math.sin(time * 0.07) * 3 : 0;
+
+    ctx.save();
+    ctx.translate(shake, 0);
+
+    // Limited affected area highlight during warning / active
+    if (isWarning || isActive) {
+      ctx.strokeStyle = isActive ? 'rgba(248, 113, 113, 0.85)' : 'rgba(251, 191, 36, 0.78)';
+      ctx.lineWidth = isActive ? 3 : 2;
+      ctx.setLineDash([5, 5]);
+      drawRoundedRect(ctx, cw.x - 6, cw.y - 6, cw.width + 12, cw.height + 12, 12);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Stone counterweight block
+    drawRoundedRect(ctx, cw.x, cw.y, cw.width, cw.height, 8);
+    ctx.fillStyle = isActive ? '#5c2a2a' : isWarning ? '#4b3b2a' : '#263238';
+    ctx.fill();
+    ctx.strokeStyle = isActive ? '#f87171' : isWarning ? '#fbbf24' : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Cracking stone lines during warning / active
+    if (isWarning || isActive) {
+      ctx.strokeStyle = isActive ? '#fca5a5' : '#fde68a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cw.x + 14, cw.y + 6);
+      ctx.lineTo(cw.x + cw.width * 0.48, cw.y + cw.height * 0.45);
+      ctx.lineTo(cw.x + cw.width * 0.36, cw.y + cw.height * 0.86);
+      ctx.moveTo(cw.x + cw.width * 0.48, cw.y + cw.height * 0.45);
+      ctx.lineTo(cw.x + cw.width - 12, cw.y + cw.height * 0.65);
+      ctx.stroke();
+    }
+
+    // Clear label
+    ctx.font = '700 9px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isActive ? '#fecaca' : isWarning ? '#fef3c7' : '#cbd5e1';
+    const label = isActive ? 'ACTIVE' : isWarning ? 'CRACKING' : 'STONE';
+    ctx.fillText(label, cw.x + cw.width / 2, cw.y + cw.height / 2 + 3);
+    ctx.restore();
+  }
+}
+
 function drawJadeTables(ctx, tables) {
   for (const table of tables) {
     ctx.save();
@@ -964,6 +1019,7 @@ export function renderGame(ctx, state, time = 0) {
     drawGardenBackground(ctx, time);
   }
   drawJadeTables(ctx, state.jadeTables);
+  drawCounterweights(ctx, state, time);
   drawConnections(ctx, state, time);
   drawEffects(ctx, state, time);
   drawNodes(ctx, state, time);

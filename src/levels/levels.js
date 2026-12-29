@@ -46,5 +46,10 @@ export const LEVELS = [
       ['n4', 'n1'],
       ['n1', 'n3'],
     ],
+    // Simple cracking stone counterweights affecting only limited zones
+    counterweights: [
+      { id: 'cw1', x: 205, y: 125, width: 76, height: 64, phaseOffset: 0 },
+      { id: 'cw2', x: 519, y: 311, width: 76, height: 64, phaseOffset: 4000 },
+    ],
   },
 ];

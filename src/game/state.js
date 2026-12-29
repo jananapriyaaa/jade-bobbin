@@ -27,6 +27,7 @@ export function createInitialGameState(level) {
     tutorial: Boolean(level.tutorial),
     hazardsEnabled: level.hazardsEnabled ?? true,
     jadeTables: level.jadeTables.map((table) => ({ ...table })),
+    counterweights: (level.counterweights || []).map((cw) => ({ ...cw })),
     nodes: level.nodes.map((node) => ({ ...node })),
     guides: level.guides.map(([from, to]) => ({ from, to, key: makeEdgeKey(from, to) })),
     connections: new Set(),
