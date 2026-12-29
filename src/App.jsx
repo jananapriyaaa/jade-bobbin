@@ -86,12 +86,19 @@ export default function App() {
 
   const handleLevelComplete = useCallback(() => {
     if (levelIndex + 1 < LEVELS.length) {
-      const nextIdx = levelIndex + 1;
+      setStatus('levelComplete');
+    } else {
+      setStatus('won');
+    }
+  }, [levelIndex]);
+
+  const handleNextLevel = useCallback(() => {
+    const nextIdx = levelIndex + 1;
+    if (nextIdx < LEVELS.length) {
       setLevelIndex(nextIdx);
       resetBoardMeta(nextIdx);
       setRunId((id) => id + 1);
-    } else {
-      setStatus('won');
+      setStatus('playing');
     }
   }, [levelIndex, resetBoardMeta]);
 
@@ -172,17 +179,32 @@ export default function App() {
             />
 
             {status !== 'playing' && (
-              <div className="overlay">
+              <div className={`overlay ${status === 'levelComplete' || status === 'won' ? 'overlay-complete' : ''}`}>
+                {(status === 'levelComplete' || status === 'won') && (
+                  <div className="jade-glow-orb" aria-hidden="true" />
+                )}
                 <h2>
                   {status === 'idle' && currentLevel.name}
                   {status === 'paused' && 'Paused'}
+                  {status === 'levelComplete' && 'Level Completed!'}
                   {status === 'won' && 'All Levels Complete!'}
                 </h2>
                 <p>
                   {status === 'idle' && currentLevel.description}
                   {status === 'paused' && 'Press Resume to continue.'}
+                  {status === 'levelComplete' && `Seam pattern complete · Score: ${score}`}
                   {status === 'won' && `Final score: ${score}`}
                 </p>
+                {status === 'levelComplete' && (
+                  <div className="overlay-actions">
+                    <button type="button" className="btn btn-primary" onClick={handleNextLevel}>
+                      Next Level
+                    </button>
+                    <button type="button" className="btn" onClick={handleRestart}>
+                      Replay
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

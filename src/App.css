@@ -109,6 +109,38 @@
   color: #c2dfd4;
 }
 
+.overlay-complete {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, rgba(6, 20, 16, 0.84) 72%);
+  gap: 0.75rem;
+}
+
+.jade-glow-orb {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d1fae5 0%, #34d399 55%, #059669 100%);
+  border: 2px solid #f2d16b;
+  box-shadow: 0 0 28px rgba(52, 211, 153, 0.75), 0 0 56px rgba(242, 209, 107, 0.35);
+  animation: jadeGlowPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes jadeGlowPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 22px rgba(52, 211, 153, 0.6), 0 0 42px rgba(242, 209, 107, 0.25);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 38px rgba(52, 211, 153, 0.95), 0 0 72px rgba(242, 209, 107, 0.55);
+  }
+}
+
+.overlay-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
 .controls {
   display: flex;
   justify-content: space-between;
