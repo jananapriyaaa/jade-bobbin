@@ -43,6 +43,13 @@ function activateNode(state, target, callbacks) {
 
   if (guideExists && !state.connections.has(key)) {
     state.connections.add(key);
+    state.threads.push({
+      from: state.selectedNodeId,
+      to: target.id,
+      key,
+      startTime: performance.now(),
+      duration: 380,
+    });
     state.score += 100;
     spawnRipple(state, target.x, target.y, '#f5d77f');
     callbacks.onScoreChange(state.score);
@@ -258,7 +265,82 @@ function drawJadeTables(ctx, tables) {
   }
 }
 
-function drawConnections(ctx, state) {
+function drawSilkSeam(ctx, a, b, progress, time, isPreview = false) {
+  const eased = 1 - (1 - progress) * (1 - progress) * (1 - progress);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const wave = isPreview ? 6 : 8 * Math.sin(time * 0.0022 + (a.x + a.y) * 0.01);
+
+  const cx = (a.x + b.x) / 2 + nx * wave;
+  const cy = (a.y + b.y) / 2 + ny * wave;
+
+  const endX = (1 - eased) * (1 - eased) * a.x + 2 * (1 - eased) * eased * cx + eased * eased * b.x;
+  const endY = (1 - eased) * (1 - eased) * a.y + 2 * (1 - eased) * eased * cy + eased * eased * b.y;
+  const midX = a.x + (cx - a.x) * eased;
+  const midY = a.y + (cy - a.y) * eased;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+
+  if (isPreview) {
+    ctx.setLineDash([6, 7]);
+    ctx.lineDashOffset = -time * 0.04;
+    ctx.strokeStyle = 'rgba(255, 240, 184, 0.72)';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Soft golden aura
+  ctx.strokeStyle = 'rgba(242, 209, 107, 0.3)';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(midX, midY, endX, endY);
+  ctx.stroke();
+
+  // Core silk thread
+  const grad = ctx.createLinearGradient(a.x, a.y, endX, endY);
+  grad.addColorStop(0, '#6ee7b7');
+  grad.addColorStop(0.5, '#f5d77f');
+  grad.addColorStop(1, '#fff3c4');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(midX, midY, endX, endY);
+  ctx.stroke();
+
+  // Animated flowing stitch shimmer along the seam
+  ctx.setLineDash([5, 11]);
+  ctx.lineDashOffset = -time * 0.032;
+  ctx.strokeStyle = 'rgba(255, 252, 232, 0.85)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(midX, midY, endX, endY);
+  ctx.stroke();
+
+  // Glowing needle/tip while winding
+  if (eased < 1) {
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(endX, endY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff8dc';
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawConnections(ctx, state, time) {
   for (const guide of state.guides) {
     if (state.connections.has(guide.key)) continue;
     const a = getNodeById(state, guide.from);
@@ -276,28 +358,13 @@ function drawConnections(ctx, state) {
     ctx.restore();
   }
 
-  for (const guide of state.guides) {
-    if (!state.connections.has(guide.key)) continue;
-    const a = getNodeById(state, guide.from);
-    const b = getNodeById(state, guide.to);
+  // Animated wound silk seam threads
+  for (const thread of state.threads) {
+    const a = getNodeById(state, thread.from);
+    const b = getNodeById(state, thread.to);
     if (!a || !b) continue;
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(242, 209, 107, 0.35)';
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#f5d77f';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    ctx.restore();
+    const progress = Math.min(1, Math.max(0, (time - thread.startTime) / thread.duration));
+    drawSilkSeam(ctx, a, b, progress, time, false);
   }
 
   // Live preview thread from selected node to hovered node or pointer
@@ -307,15 +374,7 @@ function drawConnections(ctx, state) {
     const targetPos = targetNode || state.pointerPos;
 
     if (fromNode && targetPos && targetNode !== fromNode) {
-      ctx.save();
-      ctx.setLineDash([5, 6]);
-      ctx.strokeStyle = 'rgba(255, 240, 184, 0.65)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(fromNode.x, fromNode.y);
-      ctx.lineTo(targetPos.x, targetPos.y);
-      ctx.stroke();
-      ctx.restore();
+      drawSilkSeam(ctx, fromNode, targetPos, 1, time, true);
     }
   }
 }
@@ -412,7 +471,7 @@ export function renderGame(ctx, state, time = 0) {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   drawGardenBackground(ctx, time);
   drawJadeTables(ctx, state.jadeTables);
-  drawConnections(ctx, state);
+  drawConnections(ctx, state, time);
   drawEffects(ctx, state, time);
   drawNodes(ctx, state, time);
 }

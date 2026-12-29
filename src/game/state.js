@@ -11,6 +11,7 @@ export function createInitialGameState(level) {
     nodes: level.nodes.map((node) => ({ ...node })),
     guides: level.guides.map(([from, to]) => ({ from, to, key: makeEdgeKey(from, to) })),
     connections: new Set(),
+    threads: [],
     selectedNodeId: null,
     hoveredNodeId: null,
     focusedNodeId: level.nodes[0]?.id ?? null,
