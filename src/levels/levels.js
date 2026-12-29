@@ -25,29 +25,26 @@ export const LEVELS = [
   {
     id: 2,
     name: 'Level 2: Shadow Thread Garden',
-    description: 'Link the moonlit jade tablets beneath the glowing lanterns.',
+    description: 'Wind 5 silk seams across the 4 moonlit bobbin nodes.',
     theme: 'shadow-garden',
+    threadMultiplier: 1.35,
     jadeTables: [
-      { id: 't1', x: 90, y: 95, width: 170, height: 310, label: 'North Gallery' },
-      { id: 't2', x: 315, y: 145, width: 170, height: 210, label: 'Jade Heart' },
-      { id: 't3', x: 540, y: 95, width: 170, height: 310, label: 'South Gallery' },
+      { id: 't1', x: 185, y: 105, width: 430, height: 290, label: 'Moonlit Pavilion' },
     ],
+    // 4 bobbin nodes arranged in a clean diamond pattern
     nodes: [
-      { id: 'n1', x: 175, y: 155, type: 'bobbin', color: '#f2d16b', label: 'A' },
-      { id: 'n2', x: 175, y: 345, type: 'point', color: '#6ee7b7', label: 'B' },
-      { id: 'n3', x: 400, y: 195, type: 'point', color: '#6ee7b7', label: 'C' },
-      { id: 'n4', x: 400, y: 305, type: 'bobbin', color: '#f59e0b', label: 'D' },
-      { id: 'n5', x: 625, y: 155, type: 'point', color: '#6ee7b7', label: 'E' },
-      { id: 'n6', x: 625, y: 345, type: 'bobbin', color: '#f2d16b', label: 'F' },
+      { id: 'n1', x: 400, y: 150, type: 'bobbin', color: '#f2d16b', label: 'A' },
+      { id: 'n2', x: 545, y: 250, type: 'bobbin', color: '#f59e0b', label: 'B' },
+      { id: 'n3', x: 400, y: 350, type: 'bobbin', color: '#f2d16b', label: 'C' },
+      { id: 'n4', x: 255, y: 250, type: 'bobbin', color: '#f59e0b', label: 'D' },
     ],
+    // 5 required seam connections (diamond perimeter + center bridge)
     guides: [
       ['n1', 'n2'],
-      ['n1', 'n3'],
-      ['n2', 'n4'],
+      ['n2', 'n3'],
       ['n3', 'n4'],
-      ['n3', 'n5'],
-      ['n4', 'n6'],
-      ['n5', 'n6'],
+      ['n4', 'n1'],
+      ['n1', 'n3'],
     ],
   },
 ];
