@@ -2,33 +2,22 @@ export const LEVELS = [
   {
     id: 1,
     name: 'Level 1: Jade Garden Introduction',
-    description: 'A peaceful imperial terrace — wind golden silk across the jade tables.',
+    description: 'Connect Bobbin A to Bobbin B with a single golden silk thread.',
     theme: 'jade-garden',
-    // Decorative jade tables (slabs) placed on the 800x500 board
+    threadMultiplier: 2.2,
+    // Two clean jade tables framing the single beginner connection
     jadeTables: [
-      { id: 't1', x: 110, y: 80, width: 220, height: 150, label: 'East Slab' },
-      { id: 't2', x: 470, y: 80, width: 220, height: 150, label: 'West Slab' },
-      { id: 't3', x: 250, y: 270, width: 300, height: 160, label: 'Center Table' },
+      { id: 't1', x: 160, y: 175, width: 170, height: 150, label: 'East Slab' },
+      { id: 't2', x: 470, y: 175, width: 170, height: 150, label: 'West Slab' },
     ],
-    // Interactive bobbin nodes and connecting points
+    // Exactly 2 bobbin nodes
     nodes: [
-      { id: 'n1', x: 165, y: 155, type: 'bobbin', color: '#f2d16b', label: 'A' },
-      { id: 'n2', x: 275, y: 155, type: 'point', color: '#6ee7b7', label: 'B' },
-      { id: 'n3', x: 525, y: 155, type: 'point', color: '#6ee7b7', label: 'C' },
-      { id: 'n4', x: 635, y: 155, type: 'bobbin', color: '#f2d16b', label: 'D' },
-      { id: 'n5', x: 315, y: 350, type: 'point', color: '#6ee7b7', label: 'E' },
-      { id: 'n6', x: 400, y: 350, type: 'bobbin', color: '#f59e0b', label: 'F' },
-      { id: 'n7', x: 485, y: 350, type: 'point', color: '#6ee7b7', label: 'G' },
+      { id: 'n1', x: 245, y: 250, type: 'bobbin', color: '#f2d16b', label: 'A' },
+      { id: 'n2', x: 555, y: 250, type: 'bobbin', color: '#f2d16b', label: 'B' },
     ],
-    // Valid guide paths between nodes
+    // One basic thread connection
     guides: [
       ['n1', 'n2'],
-      ['n2', 'n3'],
-      ['n3', 'n4'],
-      ['n2', 'n5'],
-      ['n5', 'n6'],
-      ['n6', 'n7'],
-      ['n7', 'n3'],
     ],
   },
   {

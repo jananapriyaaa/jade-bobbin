@@ -15,8 +15,9 @@ export function calculateLevelThread(level) {
   const required = level.guides.reduce((sum, [from, to]) => {
     return sum + getSegmentLength(nodeMap.get(from), nodeMap.get(to));
   }, 0);
-  // Guarantee enough thread with a 25% buffer
-  return Math.ceil(required * 1.25);
+  // Guarantee enough thread; allow levels to specify a more generous multiplier
+  const multiplier = level.threadMultiplier ?? 1.25;
+  return Math.ceil(required * multiplier);
 }
 
 export function createInitialGameState(level) {
