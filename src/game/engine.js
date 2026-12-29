@@ -339,59 +339,80 @@ function drawJadeGardenBackground(ctx, time) {
 }
 
 function drawShadowGardenBackground(ctx, time) {
-  // Deep moonlit imperial night gradient
+  // Deep midnight indigo-slate gradient (distinct from Level 1's warm jade terrace)
   const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-  bg.addColorStop(0, '#04120f');
-  bg.addColorStop(0.45, '#07201b');
-  bg.addColorStop(1, '#030d0b');
+  bg.addColorStop(0, '#0b1026');
+  bg.addColorStop(0.5, '#151b3a');
+  bg.addColorStop(1, '#090b1a');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Pale silver-jade full moon
-  const moonX = CANVAS_WIDTH * 0.78;
-  const moonY = 82;
-  const moonGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 170);
-  moonGlow.addColorStop(0, 'rgba(235, 250, 240, 0.32)');
-  moonGlow.addColorStop(0.4, 'rgba(110, 231, 183, 0.1)');
+  // Subtle starlight speckles in upper sky
+  const stars = [
+    [95, 48], [160, 82], [240, 38], [330, 74], [460, 44],
+    [550, 68], [620, 36], [705, 58], [410, 96], [285, 110],
+  ];
+  for (let i = 0; i < stars.length; i += 1) {
+    const [sx, sy] = stars[i];
+    const twinkle = 0.35 + 0.45 * Math.sin(time * 0.002 + i * 1.4);
+    ctx.beginPath();
+    ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(224, 231, 255, ${twinkle})`;
+    ctx.fill();
+  }
+
+  // Large luminous silver-lavender moon on upper left
+  const moonX = 165;
+  const moonY = 92;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 12, moonX, moonY, 210);
+  moonGlow.addColorStop(0, 'rgba(224, 231, 255, 0.36)');
+  moonGlow.addColorStop(0.42, 'rgba(129, 140, 248, 0.14)');
   moonGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = moonGlow;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   ctx.beginPath();
-  ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(238, 248, 240, 0.85)';
+  ctx.arc(moonX, moonY, 42, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(238, 242, 255, 0.9)';
   ctx.fill();
 
-  // Ancient arched stone bridge across the lower garden
+  // Dark indigo river across the bottom
+  const river = ctx.createLinearGradient(0, 390, 0, CANVAS_HEIGHT);
+  river.addColorStop(0, 'rgba(23, 32, 68, 0.72)');
+  river.addColorStop(1, 'rgba(8, 12, 30, 0.92)');
+  ctx.fillStyle = river;
+  ctx.fillRect(0, 390, CANVAS_WIDTH, CANVAS_HEIGHT - 390);
+
+  // Ancient arched stone bridge silhouette across the river
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 38, 34, 0.82)';
-  ctx.strokeStyle = 'rgba(167, 243, 208, 0.16)';
+  ctx.fillStyle = 'rgba(30, 36, 66, 0.92)';
+  ctx.strokeStyle = 'rgba(199, 210, 254, 0.25)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(140, 460);
-  ctx.quadraticCurveTo(400, 345, 660, 460);
-  ctx.lineTo(660, 488);
-  ctx.quadraticCurveTo(400, 392, 140, 488);
+  ctx.moveTo(110, 458);
+  ctx.quadraticCurveTo(400, 315, 690, 458);
+  ctx.lineTo(690, 492);
+  ctx.quadraticCurveTo(400, 372, 110, 492);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 
-  // Subtle carved jade tablet silhouettes in the background
+  // Standing ancient jade tablets
   const tablets = [
     [130, 56, 36, 64],
     [634, 56, 36, 64],
   ];
   for (const [tx, ty, tw, th] of tablets) {
     drawRoundedRect(ctx, tx, ty, tw, th, 8);
-    ctx.fillStyle = 'rgba(16, 64, 52, 0.35)';
+    ctx.fillStyle = 'rgba(20, 62, 68, 0.48)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.2)';
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.28)';
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
-  // Dark bamboo shadows along left and right edges
+  // Dark silhouetted bamboo shadows
   const shadows = [
     { x: 24, tilt: 0.05, width: 9 },
     { x: 46, tilt: -0.03, width: 6 },
@@ -404,24 +425,24 @@ function drawShadowGardenBackground(ctx, time) {
     ctx.save();
     ctx.translate(s.x, CANVAS_HEIGHT);
     ctx.rotate(s.tilt);
-    ctx.fillStyle = 'rgba(2, 10, 8, 0.72)';
+    ctx.fillStyle = 'rgba(5, 7, 18, 0.85)';
     ctx.fillRect(-s.width / 2, -CANVAS_HEIGHT, s.width, CANVAS_HEIGHT);
     ctx.restore();
   }
 
-  // Drifting low moonlit mist bands
+  // Drifting silver-blue mist bands
   const mistShift = Math.sin(time * 0.0005) * 35;
   for (let i = 0; i < 3; i += 1) {
-    const my = 360 + i * 38;
+    const my = 355 + i * 38;
     const mist = ctx.createLinearGradient(0, my - 22, 0, my + 22);
-    mist.addColorStop(0, 'rgba(167, 243, 208, 0)');
-    mist.addColorStop(0.5, 'rgba(167, 243, 208, 0.08)');
-    mist.addColorStop(1, 'rgba(167, 243, 208, 0)');
+    mist.addColorStop(0, 'rgba(199, 210, 254, 0)');
+    mist.addColorStop(0.5, 'rgba(199, 210, 254, 0.09)');
+    mist.addColorStop(1, 'rgba(199, 210, 254, 0)');
     ctx.fillStyle = mist;
     ctx.fillRect(mistShift * (i % 2 === 0 ? 1 : -1) - 40, my - 22, CANVAS_WIDTH + 80, 44);
   }
 
-  // Glowing imperial paper lanterns
+  // Warm crimson-amber imperial paper lanterns
   const lanterns = [
     [92, 118, 0.0],
     [708, 118, 1.4],
@@ -429,35 +450,34 @@ function drawShadowGardenBackground(ctx, time) {
     [510, 62, 0.7],
   ];
   for (const [lx, ly, phase] of lanterns) {
-    const flicker = 0.78 + 0.16 * Math.sin(time * 0.004 + phase);
-    const halo = ctx.createRadialGradient(lx, ly, 4, lx, ly, 48);
-    halo.addColorStop(0, `rgba(251, 191, 36, ${0.42 * flicker})`);
-    halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    const flicker = 0.8 + 0.16 * Math.sin(time * 0.004 + phase);
+    const halo = ctx.createRadialGradient(lx, ly, 4, lx, ly, 56);
+    halo.addColorStop(0, `rgba(251, 113, 60, ${0.46 * flicker})`);
+    halo.addColorStop(0.5, `rgba(245, 158, 11, ${0.18 * flicker})`);
+    halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(lx, ly, 48, 0, Math.PI * 2);
+    ctx.arc(lx, ly, 56, 0, Math.PI * 2);
     ctx.fill();
 
-    // Lantern cord
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.5)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(lx, 14);
     ctx.lineTo(lx, ly - 10);
     ctx.stroke();
 
-    // Lantern body
     ctx.beginPath();
     ctx.ellipse(lx, ly, 9, 12, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(253, 211, 102, ${0.9 * flicker})`;
+    ctx.fillStyle = `rgba(251, 113, 60, ${0.92 * flicker})`;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(180, 110, 20, 0.7)';
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 
-  // Subtle outer moonlit gold frame
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.36)';
+  // Cool silver-gold outer frame
+  ctx.strokeStyle = 'rgba(199, 210, 254, 0.34)';
   ctx.lineWidth = 2;
   ctx.strokeRect(14, 14, CANVAS_WIDTH - 28, CANVAS_HEIGHT - 28);
 }
