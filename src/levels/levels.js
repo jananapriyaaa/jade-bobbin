@@ -27,7 +27,7 @@ export const LEVELS = [
     name: 'Level 2: Shadow Thread Garden',
     description: 'Wind 5 silk seams across the 4 moonlit bobbin nodes.',
     theme: 'shadow-garden',
-    threadMultiplier: 1.35,
+    threadMultiplier: 1.6,
     jadeTables: [
       { id: 't1', x: 185, y: 105, width: 430, height: 290, label: 'Moonlit Pavilion' },
     ],
