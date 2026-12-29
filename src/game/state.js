@@ -33,6 +33,7 @@ export function createInitialGameState(level) {
     connections: new Set(),
     threads: [],
     invalidLinks: [],
+    hint: null,
     playerPath: [],
     shadowDelayMs: 3000,
     threadMax,

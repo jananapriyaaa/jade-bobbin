@@ -5,6 +5,7 @@ export default function Controls({
   onStart,
   onPauseToggle,
   onRestart,
+  onHint,
   onSelectLevel,
   onBackToMenu,
 }) {
@@ -24,6 +25,11 @@ export default function Controls({
         {(status === 'playing' || status === 'paused') && (
           <button type="button" className="btn btn-primary" onClick={onPauseToggle}>
             {status === 'playing' ? 'Pause' : 'Resume'}
+          </button>
+        )}
+        {status === 'playing' && onHint && (
+          <button type="button" className="btn btn-gold" onClick={onHint}>
+            Hint
           </button>
         )}
         <button type="button" className="btn" onClick={onRestart}>

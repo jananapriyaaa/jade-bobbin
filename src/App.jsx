@@ -14,6 +14,7 @@ export default function App() {
   const [levelIndex, setLevelIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [runId, setRunId] = useState(0);
+  const [hintTrigger, setHintTrigger] = useState(0);
   const [matchedKeys, setMatchedKeys] = useState(() => new Set());
   const [feedback, setFeedback] = useState({ type: 'idle', message: '' });
   const initialThread = calculateLevelThread(LEVELS[0]);
@@ -82,6 +83,10 @@ export default function App() {
   const handleThreadChange = useCallback((remaining, max) => {
     setThreadRemaining(remaining);
     setThreadMax(max);
+  }, []);
+
+  const handleHint = useCallback(() => {
+    setHintTrigger((count) => count + 1);
   }, []);
 
   const handleLevelComplete = useCallback(() => {
@@ -171,6 +176,7 @@ export default function App() {
               key={`${levelIndex}-${runId}`}
               level={currentLevel}
               status={status}
+              hintTrigger={hintTrigger}
               onScoreChange={handleScoreChange}
               onLevelComplete={handleLevelComplete}
               onProgressChange={handleProgressChange}
@@ -223,6 +229,7 @@ export default function App() {
             onStart={handleStart}
             onPauseToggle={handlePauseToggle}
             onRestart={handleRestart}
+            onHint={handleHint}
             onSelectLevel={(idx) => handleSelectLevel(idx, false)}
             onBackToMenu={handleReturnToMenu}
           />

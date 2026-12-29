@@ -5,6 +5,7 @@ import {
   handleBoardKeyDown,
   handleBoardLeave,
   renderGame,
+  triggerHint,
 } from '../game/engine.js';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, createInitialGameState } from '../game/state.js';
 
@@ -21,6 +22,7 @@ function getCanvasCoords(canvas, event) {
 export default function GameCanvas({
   level,
   status,
+  hintTrigger,
   onScoreChange,
   onLevelComplete,
   onProgressChange,
@@ -34,6 +36,14 @@ export default function GameCanvas({
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+
+  useEffect(() => {
+    if (!hintTrigger || statusRef.current !== 'playing') return;
+    const hint = triggerHint(stateRef.current);
+    if (hint) {
+      onFeedback?.('info', `Hint: Connect Bobbin ${hint.fromLabel} to Bobbin ${hint.toLabel}.`);
+    }
+  }, [hintTrigger, onFeedback]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

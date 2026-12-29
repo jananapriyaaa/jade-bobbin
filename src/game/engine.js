@@ -85,6 +85,24 @@ function activateNode(state, target, callbacks) {
   state.selectedNodeId = target.id;
 }
 
+export function triggerHint(state) {
+  if (state.completed) return null;
+  const nextGuide = state.guides.find((guide) => !state.connections.has(guide.key));
+  if (!nextGuide) return null;
+
+  const fromNode = getNodeById(state, nextGuide.from);
+  const toNode = getNodeById(state, nextGuide.to);
+  if (!fromNode || !toNode) return null;
+
+  state.hint = {
+    key: nextGuide.key,
+    from: nextGuide.from,
+    to: nextGuide.to,
+    expiresAt: performance.now() + 3500,
+  };
+  return { fromLabel: fromNode.label, toLabel: toNode.label };
+}
+
 export function findNodeAt(state, x, y) {
   for (let i = state.nodes.length - 1; i >= 0; i -= 1) {
     const node = state.nodes[i];
@@ -837,6 +855,35 @@ function drawConnections(ctx, state, time) {
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // Pulsing golden hint seam when player clicks Hint
+  if (state.hint && time < state.hint.expiresAt && !state.connections.has(state.hint.key)) {
+    const a = getNodeById(state, state.hint.from);
+    const b = getNodeById(state, state.hint.to);
+    if (a && b) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 0.01);
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 243, 199, ${0.45 + 0.45 * pulse})`;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -time * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (state.hint && (time >= state.hint.expiresAt || state.connections.has(state.hint.key))) {
+    state.hint = null;
   }
 
   // Animated wound silk seam threads
