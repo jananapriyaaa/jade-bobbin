@@ -32,6 +32,8 @@ export function createInitialGameState(level) {
     connections: new Set(),
     threads: [],
     invalidLinks: [],
+    playerPath: [],
+    shadowDelayMs: 3000,
     threadMax,
     threadRemaining: threadMax,
     selectedNodeId: null,

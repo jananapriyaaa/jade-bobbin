@@ -26,6 +26,9 @@ function activateNode(state, target, callbacks) {
   if (state.completed || !target) return;
 
   state.focusedNodeId = target.id;
+  if (state.hazardsEnabled) {
+    state.playerPath.push({ x: target.x, y: target.y, time: performance.now() });
+  }
 
   if (!state.selectedNodeId) {
     state.selectedNodeId = target.id;
@@ -809,6 +812,97 @@ function drawNodes(ctx, state, time) {
   }
 }
 
+function drawShadowHazard(ctx, state, time) {
+  if (!state.hazardsEnabled || state.completed || state.playerPath.length === 0) return;
+
+  const first = state.playerPath[0];
+  const delayedTime = time - state.shadowDelayMs;
+
+  if (delayedTime < first.time) {
+    const secsLeft = Math.max(0.1, (first.time - delayedTime) / 1000).toFixed(1);
+    const label = `Shadow retracing in ${secsLeft}s`;
+    ctx.save();
+    ctx.font = '600 12px system-ui, sans-serif';
+    const pillW = ctx.measureText(label).width + 24;
+    const pillX = (CANVAS_WIDTH - pillW) / 2;
+    const pillY = 26;
+    drawRoundedRect(ctx, pillX, pillY, pillW, 26, 13);
+    ctx.fillStyle = 'rgba(20, 14, 40, 0.84)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ddd6fe';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, CANVAS_WIDTH / 2, pillY + 17);
+    ctx.restore();
+    return;
+  }
+
+  // Interpolate predictable shadow position along recorded player path
+  let sx = first.x;
+  let sy = first.y;
+  const trail = [{ x: first.x, y: first.y }];
+
+  for (let i = 0; i < state.playerPath.length; i += 1) {
+    const curr = state.playerPath[i];
+    if (curr.time <= delayedTime) {
+      sx = curr.x;
+      sy = curr.y;
+      trail.push({ x: curr.x, y: curr.y });
+    } else if (i > 0) {
+      const prev = state.playerPath[i - 1];
+      const span = Math.max(1, curr.time - prev.time);
+      const t = Math.min(1, Math.max(0, (delayedTime - prev.time) / span));
+      sx = prev.x + (curr.x - prev.x) * t;
+      sy = prev.y + (curr.y - prev.y) * t;
+      trail.push({ x: sx, y: sy });
+      break;
+    }
+  }
+
+  ctx.save();
+  // Faint shadow echo trail
+  if (trail.length > 1) {
+    ctx.setLineDash([5, 6]);
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(trail[0].x, trail[0].y);
+    for (let i = 1; i < trail.length; i += 1) {
+      ctx.lineTo(trail[i].x, trail[i].y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Shadow wisp outer aura
+  const pulse = 1 + 0.12 * Math.sin(time * 0.008);
+  const aura = ctx.createRadialGradient(sx, sy, 4, sx, sy, 32 * pulse);
+  aura.addColorStop(0, 'rgba(167, 139, 250, 0.72)');
+  aura.addColorStop(0.55, 'rgba(76, 29, 149, 0.42)');
+  aura.addColorStop(1, 'rgba(15, 10, 30, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 32 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Core dark shadow orb
+  ctx.beginPath();
+  ctx.arc(sx, sy, 13, 0, Math.PI * 2);
+  ctx.fillStyle = '#1e1038';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#c4b5fd';
+  ctx.stroke();
+
+  ctx.font = '700 9px system-ui, sans-serif';
+  ctx.fillStyle = '#ede9fe';
+  ctx.textAlign = 'center';
+  ctx.fillText('SHADOW', sx, sy - 20);
+  ctx.restore();
+}
+
 function drawTutorialOverlay(ctx, state, time) {
   if (!state.tutorial || state.completed || state.nodes.length < 2) return;
 
@@ -873,5 +967,6 @@ export function renderGame(ctx, state, time = 0) {
   drawConnections(ctx, state, time);
   drawEffects(ctx, state, time);
   drawNodes(ctx, state, time);
+  drawShadowHazard(ctx, state, time);
   drawTutorialOverlay(ctx, state, time);
 }
