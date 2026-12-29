@@ -176,6 +176,168 @@ function drawRoundedRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
+function drawJadeGardenBackground(ctx, time) {
+  // Soft peaceful jade-green terrace gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+  bg.addColorStop(0, '#0f3d31');
+  bg.addColorStop(0.5, '#134a3b');
+  bg.addColorStop(1, '#0b2f26');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Soft warm sunlight / lantern wash
+  const sun = ctx.createRadialGradient(
+    CANVAS_WIDTH * 0.5,
+    CANVAS_HEIGHT * 0.16,
+    20,
+    CANVAS_WIDTH * 0.5,
+    CANVAS_HEIGHT * 0.3,
+    460
+  );
+  sun.addColorStop(0, 'rgba(255, 240, 195, 0.22)');
+  sun.addColorStop(0.45, 'rgba(110, 231, 183, 0.08)');
+  sun.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Jade-green terrace tiles
+  ctx.strokeStyle = 'rgba(167, 243, 208, 0.09)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= CANVAS_WIDTH; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, CANVAS_HEIGHT);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= CANVAS_HEIGHT; y += 50) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CANVAS_WIDTH, y);
+    ctx.stroke();
+  }
+
+  // Serene koi ponds (bottom-left and bottom-right corners)
+  const ponds = [
+    { x: 96, y: 425, rx: 112, ry: 68, phase: 0.2 },
+    { x: 706, y: 420, rx: 110, ry: 66, phase: 1.7 },
+  ];
+  for (const pond of ponds) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2);
+    const water = ctx.createRadialGradient(pond.x, pond.y, 12, pond.x, pond.y, pond.rx);
+    water.addColorStop(0, 'rgba(45, 138, 126, 0.55)');
+    water.addColorStop(0.75, 'rgba(18, 76, 70, 0.52)');
+    water.addColorStop(1, 'rgba(212, 175, 55, 0.22)');
+    ctx.fillStyle = water;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(167, 243, 208, 0.22)';
+    ctx.stroke();
+
+    // Gentle expanding ripple
+    const r = ((time * 0.015 + pond.phase * 40) % 42) + 8;
+    ctx.beginPath();
+    ctx.ellipse(pond.x - 10, pond.y + 4, r, r * 0.55, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(220, 252, 231, ${Math.max(0, 0.28 - r / 160)})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Small lily pad
+    ctx.beginPath();
+    ctx.arc(pond.x + 24, pond.y - 8, 9, 0.25, Math.PI * 2 - 0.25);
+    ctx.lineTo(pond.x + 24, pond.y - 8);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(52, 168, 118, 0.65)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Decorative stone stepping pattern between ponds and center table
+  const stones = [
+    [205, 456, 16, 9],
+    [248, 466, 13, 8],
+    [555, 464, 15, 9],
+    [598, 454, 13, 8],
+    [400, 48, 22, 10],
+    [350, 52, 14, 7],
+    [450, 52, 14, 7],
+  ];
+  for (const [sx, sy, rx, ry] of stones) {
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(180, 205, 192, 0.2)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Bamboo stalks framing left and right edges
+  const stalks = [
+    { x: 34, tilt: 0.04, width: 7 },
+    { x: 52, tilt: -0.02, width: 5 },
+    { x: 748, tilt: 0.02, width: 5 },
+    { x: 766, tilt: -0.04, width: 7 },
+  ];
+  for (const s of stalks) {
+    ctx.save();
+    ctx.translate(s.x, CANVAS_HEIGHT);
+    ctx.rotate(s.tilt);
+    ctx.fillStyle = 'rgba(68, 155, 108, 0.52)';
+    ctx.fillRect(-s.width / 2, -CANVAS_HEIGHT, s.width, CANVAS_HEIGHT);
+    // Bamboo nodes
+    ctx.fillStyle = 'rgba(167, 243, 208, 0.35)';
+    for (let y = -60; y > -CANVAS_HEIGHT; y -= 76) {
+      ctx.fillRect(-s.width / 2 - 2, y, s.width + 4, 3);
+    }
+    ctx.restore();
+  }
+
+  // Subtle cherry blossom clusters in top corners
+  const blossoms = [
+    [68, 42], [92, 58], [116, 36], [52, 74], [84, 88],
+    [732, 44], [708, 60], [684, 38], [748, 76], [716, 90],
+  ];
+  for (const [bx, by] of blossoms) {
+    ctx.beginPath();
+    ctx.arc(bx, by, 7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(251, 207, 232, 0.55)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(253, 230, 138, 0.7)';
+    ctx.fill();
+  }
+
+  // Gently drifting cherry blossom petals
+  const petals = [
+    [140, 110, 0.0],
+    [290, 70, 1.2],
+    [520, 95, 2.4],
+    [650, 140, 0.7],
+    [190, 310, 3.1],
+    [610, 300, 1.9],
+  ];
+  for (const [px, py, phase] of petals) {
+    const x = px + Math.sin(time * 0.001 + phase) * 18;
+    const y = (py + time * 0.012 + phase * 40) % CANVAS_HEIGHT;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(time * 0.0015 + phase);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 2.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(251, 207, 232, 0.65)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Delicate outer gold terrace frame
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, CANVAS_WIDTH - 28, CANVAS_HEIGHT - 28);
+}
+
 function drawGardenBackground(ctx, time) {
   const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   bg.addColorStop(0, '#09261e');
@@ -505,7 +667,11 @@ function drawNodes(ctx, state, time) {
 
 export function renderGame(ctx, state, time = 0) {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawGardenBackground(ctx, time);
+  if (state.theme === 'jade-garden') {
+    drawJadeGardenBackground(ctx, time);
+  } else {
+    drawGardenBackground(ctx, time);
+  }
   drawJadeTables(ctx, state.jadeTables);
   drawConnections(ctx, state, time);
   drawEffects(ctx, state, time);

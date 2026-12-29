@@ -22,6 +22,7 @@ export function calculateLevelThread(level) {
 export function createInitialGameState(level) {
   const threadMax = calculateLevelThread(level);
   return {
+    theme: level.theme || 'default',
     jadeTables: level.jadeTables.map((table) => ({ ...table })),
     nodes: level.nodes.map((node) => ({ ...node })),
     guides: level.guides.map(([from, to]) => ({ from, to, key: makeEdgeKey(from, to) })),

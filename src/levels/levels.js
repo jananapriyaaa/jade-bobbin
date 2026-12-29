@@ -1,8 +1,9 @@
 export const LEVELS = [
   {
     id: 1,
-    name: 'Level 1: Loom Courtyard',
-    description: 'Select a bobbin node and connect the jade table points.',
+    name: 'Level 1: Jade Garden Introduction',
+    description: 'A peaceful imperial terrace — wind golden silk across the jade tables.',
+    theme: 'jade-garden',
     // Decorative jade tables (slabs) placed on the 800x500 board
     jadeTables: [
       { id: 't1', x: 110, y: 80, width: 220, height: 150, label: 'East Slab' },
