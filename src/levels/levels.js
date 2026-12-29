@@ -24,8 +24,9 @@ export const LEVELS = [
   },
   {
     id: 2,
-    name: 'Level 2: Silk Corridors',
-    description: 'Link every jade table across the garden pavilion.',
+    name: 'Level 2: Shadow Thread Garden',
+    description: 'Link the moonlit jade tablets beneath the glowing lanterns.',
+    theme: 'shadow-garden',
     jadeTables: [
       { id: 't1', x: 90, y: 95, width: 170, height: 310, label: 'North Gallery' },
       { id: 't2', x: 315, y: 145, width: 170, height: 210, label: 'Jade Heart' },
