@@ -80,7 +80,8 @@ export const LEVELS = [
     ],
     counterweights: [
       { id: 'cw1', x: 168, y: 318, width: 70, height: 58, phaseOffset: 0 },
-      { id: 'cw2', x: 562, y: 318, width: 70, height: 58, phaseOffset: 4000 },
+      { id: 'cw2', x: 562, y: 318, width: 70, height: 58, phaseOffset: 2600 },
+      { id: 'cw3', x: 365, y: 242, width: 70, height: 54, phaseOffset: 5200 },
     ],
   },
 ];
