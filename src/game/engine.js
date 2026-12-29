@@ -1,100 +1,317 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH } from './state.js';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, makeEdgeKey } from './state.js';
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+const BOBBIN_RADIUS = 22;
+const POINT_RADIUS = 14;
+const HIT_PADDING = 10;
+
+function getNodeById(state, id) {
+  return state.nodes.find((node) => node.id === id) || null;
 }
 
-function circleIntersectsRect(cx, cy, radius, rect) {
-  const closestX = clamp(cx, rect.x, rect.x + rect.width);
-  const closestY = clamp(cy, rect.y, rect.y + rect.height);
-  const dx = cx - closestX;
-  const dy = cy - closestY;
-  return dx * dx + dy * dy < radius * radius;
+function getNodeRadius(node) {
+  return node.type === 'bobbin' ? BOBBIN_RADIUS : POINT_RADIUS;
 }
 
-export function updateGameState(state, dt, direction, callbacks) {
+export function findNodeAt(state, x, y) {
+  for (let i = state.nodes.length - 1; i >= 0; i -= 1) {
+    const node = state.nodes[i];
+    const hitRadius = getNodeRadius(node) + HIT_PADDING;
+    const dx = x - node.x;
+    const dy = y - node.y;
+    if (dx * dx + dy * dy <= hitRadius * hitRadius) {
+      return node;
+    }
+  }
+  return null;
+}
+
+export function handleBoardHover(state, x, y) {
+  const node = findNodeAt(state, x, y);
+  state.hoveredNodeId = node ? node.id : null;
+  return Boolean(node);
+}
+
+export function handleBoardClick(state, x, y, callbacks) {
   if (state.completed) return;
 
-  const { player, orbs, obstacles } = state;
-  const nextX = clamp(player.x + direction.dx * player.speed * dt, player.radius, CANVAS_WIDTH - player.radius);
-  const nextY = clamp(player.y + direction.dy * player.speed * dt, player.radius, CANVAS_HEIGHT - player.radius);
+  const clicked = findNodeAt(state, x, y);
+  if (!clicked) {
+    state.selectedNodeId = null;
+    return;
+  }
 
-  const hitsX = obstacles.some((obs) => circleIntersectsRect(nextX, player.y, player.radius, obs));
-  if (!hitsX) player.x = nextX;
+  if (!state.selectedNodeId) {
+    state.selectedNodeId = clicked.id;
+    return;
+  }
 
-  const hitsY = obstacles.some((obs) => circleIntersectsRect(player.x, nextY, player.radius, obs));
-  if (!hitsY) player.y = nextY;
+  if (state.selectedNodeId === clicked.id) {
+    state.selectedNodeId = null;
+    return;
+  }
 
-  let remaining = 0;
-  for (const orb of orbs) {
-    if (orb.collected) continue;
-    const dx = player.x - orb.x;
-    const dy = player.y - orb.y;
-    const hitDist = player.radius + orb.radius;
-    if (dx * dx + dy * dy <= hitDist * hitDist) {
-      orb.collected = true;
-      state.score += 100;
-      callbacks.onScoreChange(state.score);
-    } else {
-      remaining += 1;
+  const key = makeEdgeKey(state.selectedNodeId, clicked.id);
+  const guideExists = state.guides.some((guide) => guide.key === key);
+
+  if (guideExists && !state.connections.has(key)) {
+    state.connections.add(key);
+    state.score += 100;
+    callbacks.onScoreChange(state.score);
+
+    if (state.connections.size === state.guides.length) {
+      state.completed = true;
+      callbacks.onLevelComplete();
     }
   }
 
-  if (remaining === 0) {
-    state.completed = true;
-    callbacks.onLevelComplete();
-  }
+  state.selectedNodeId = clicked.id;
 }
 
-export function renderGame(ctx, state) {
-  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
 
-  // Background grid
-  ctx.fillStyle = '#0c1814';
+function drawGardenBackground(ctx, time) {
+  // Deep imperial jade gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+  bg.addColorStop(0, '#09261e');
+  bg.addColorStop(0.5, '#0e372c');
+  bg.addColorStop(1, '#071f18');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
+
+  // Soft warm center glow
+  const glow = ctx.createRadialGradient(
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2,
+    40,
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2,
+    420
+  );
+  glow.addColorStop(0, 'rgba(212, 175, 55, 0.12)');
+  glow.addColorStop(0.55, 'rgba(52, 211, 153, 0.08)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Subtle courtyard tile grid
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.06)';
   ctx.lineWidth = 1;
-  for (let x = 0; x <= CANVAS_WIDTH; x += 40) {
+  for (let x = 0; x <= CANVAS_WIDTH; x += 50) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, CANVAS_HEIGHT);
     ctx.stroke();
   }
-  for (let y = 0; y <= CANVAS_HEIGHT; y += 40) {
+  for (let y = 0; y <= CANVAS_HEIGHT; y += 50) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(CANVAS_WIDTH, y);
     ctx.stroke();
   }
 
-  // Obstacles
-  for (const obs of state.obstacles) {
-    ctx.fillStyle = '#1f3f35';
-    ctx.strokeStyle = '#3b7361';
-    ctx.lineWidth = 2;
-    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-    ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
-  }
+  // Decorative outer gold border
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, CANVAS_WIDTH - 28, CANVAS_HEIGHT - 28);
 
-  // Collectible jade orbs
-  for (const orb of state.orbs) {
-    if (orb.collected) continue;
+  // Gentle floating golden garden motes
+  const motes = [
+    [70, 60, 0.0],
+    [730, 80, 1.3],
+    [60, 440, 2.1],
+    [740, 420, 0.8],
+    [400, 42, 1.9],
+  ];
+  for (const [mx, my, phase] of motes) {
+    const pulse = 0.45 + 0.35 * Math.sin(time * 0.002 + phase);
+    const offsetY = Math.sin(time * 0.0012 + phase) * 5;
     ctx.beginPath();
-    ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#34d399';
+    ctx.arc(mx, my + offsetY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(253, 230, 138, ${pulse})`;
     ctx.fill();
+  }
+}
+
+function drawJadeTables(ctx, tables) {
+  for (const table of tables) {
+    // Soft table shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    drawRoundedRect(ctx, table.x + 4, table.y + 6, table.width, table.height, 14);
+    ctx.fill();
+    ctx.restore();
+
+    // Carved jade slab fill
+    const slab = ctx.createLinearGradient(table.x, table.y, table.x, table.y + table.height);
+    slab.addColorStop(0, '#165242');
+    slab.addColorStop(0.5, '#114134');
+    slab.addColorStop(1, '#0b2f25');
+    ctx.fillStyle = slab;
+    drawRoundedRect(ctx, table.x, table.y, table.width, table.height, 14);
+    ctx.fill();
+
+    // Outer gold trim
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#a7f3d0';
     ctx.stroke();
+
+    // Inner bevel line
+    ctx.strokeStyle = 'rgba(167, 243, 208, 0.16)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, table.x + 8, table.y + 8, table.width - 16, table.height - 16, 9);
+    ctx.stroke();
+
+    // Subtle table label
+    if (table.label) {
+      ctx.font = '600 11px Georgia, serif';
+      ctx.fillStyle = 'rgba(235, 210, 140, 0.6)';
+      ctx.textAlign = 'center';
+      ctx.fillText(table.label.toUpperCase(), table.x + table.width / 2, table.y + 24);
+    }
+
+    // Corner gold studs
+    const inset = 13;
+    const corners = [
+      [table.x + inset, table.y + inset],
+      [table.x + table.width - inset, table.y + inset],
+      [table.x + inset, table.y + table.height - inset],
+      [table.x + table.width - inset, table.y + table.height - inset],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4af37';
+      ctx.fill();
+    }
+  }
+}
+
+function drawConnections(ctx, state) {
+  // Guide paths (unconnected)
+  for (const guide of state.guides) {
+    if (state.connections.has(guide.key)) continue;
+    const a = getNodeById(state, guide.from);
+    const b = getNodeById(state, guide.to);
+    if (!a || !b) continue;
+
+    ctx.save();
+    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = 'rgba(235, 210, 140, 0.28)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // Player bobbin
-  const { player } = state;
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#f59e0b';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#fef3c7';
-  ctx.stroke();
+  // Active silk thread connections
+  for (const guide of state.guides) {
+    if (!state.connections.has(guide.key)) continue;
+    const a = getNodeById(state, guide.from);
+    const b = getNodeById(state, guide.to);
+    if (!a || !b) continue;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(242, 209, 107, 0.35)';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f5d77f';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawNodes(ctx, state, time) {
+  const pulse = 1 + 0.08 * Math.sin(time * 0.005);
+
+  for (const node of state.nodes) {
+    const isSelected = state.selectedNodeId === node.id;
+    const isHovered = state.hoveredNodeId === node.id;
+    const radius = getNodeRadius(node);
+
+    // Selection or hover halo
+    if (isSelected || isHovered) {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, (radius + 9) * (isSelected ? pulse : 1), 0, Math.PI * 2);
+      ctx.strokeStyle = isSelected ? '#fff0b8' : 'rgba(110, 231, 183, 0.7)';
+      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.stroke();
+    }
+
+    if (node.type === 'bobbin') {
+      // Gold bobbin spool
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = node.color || '#f2d16b';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fff3c4';
+      ctx.stroke();
+
+      // Inner spool ring
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, radius * 0.56, 0, Math.PI * 2);
+      ctx.fillStyle = '#0e372c';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#d4af37';
+      ctx.stroke();
+
+      // Center pin
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde68a';
+      ctx.fill();
+    } else {
+      // Jade connecting point socket
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#0a2920';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = node.color || '#6ee7b7';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fill();
+    }
+
+    // Small readable label beneath each node
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(244, 234, 210, 0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText(node.label, node.x, node.y + radius + 16);
+  }
+}
+
+export function renderGame(ctx, state, time = 0) {
+  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  drawGardenBackground(ctx, time);
+  drawJadeTables(ctx, state.jadeTables);
+  drawConnections(ctx, state);
+  drawNodes(ctx, state, time);
 }

@@ -93,7 +93,7 @@ export default function App() {
       <main className="app">
         <header className="app-header">
           <h1>Jade Bobbin</h1>
-          <p className="subtitle">Use Arrow keys or WASD to move and collect the jade orbs.</p>
+          <p className="subtitle">Click a bobbin node and connect the jade table points along the golden guides.</p>
         </header>
 
         <section className="game-shell">

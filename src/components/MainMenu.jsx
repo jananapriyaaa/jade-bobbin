@@ -141,7 +141,7 @@ export default function MainMenu({
                       <span className="level-card-num">Stage {level.id}</span>
                       <span className="level-card-name">{level.name.replace(/^Level \d+:\s*/, '')}</span>
                       <span className="level-card-desc">{level.description}</span>
-                      <span className="level-card-meta">{level.orbs.length} jade orbs</span>
+                      <span className="level-card-meta">{level.nodes.length} nodes · {level.guides.length} links</span>
                     </button>
                   ))}
                 </div>

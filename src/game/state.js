@@ -1,16 +1,18 @@
 export const CANVAS_WIDTH = 800;
 export const CANVAS_HEIGHT = 500;
 
+export function makeEdgeKey(a, b) {
+  return [a, b].sort().join('--');
+}
+
 export function createInitialGameState(level) {
   return {
-    player: {
-      x: CANVAS_WIDTH / 2,
-      y: CANVAS_HEIGHT - 60,
-      radius: 16,
-      speed: level.playerSpeed,
-    },
-    orbs: level.orbs.map((orb) => ({ ...orb, collected: false })),
-    obstacles: level.obstacles.map((obs) => ({ ...obs })),
+    jadeTables: level.jadeTables.map((table) => ({ ...table })),
+    nodes: level.nodes.map((node) => ({ ...node })),
+    guides: level.guides.map(([from, to]) => ({ from, to, key: makeEdgeKey(from, to) })),
+    connections: new Set(),
+    selectedNodeId: null,
+    hoveredNodeId: null,
     score: 0,
     completed: false,
   };

@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { renderGame, updateGameState } from '../game/engine.js';
-import { createInputController } from '../game/input.js';
+import { handleBoardClick, handleBoardHover, renderGame } from '../game/engine.js';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, createInitialGameState } from '../game/state.js';
+
+function getCanvasCoords(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CANVAS_WIDTH / rect.width;
+  const scaleY = CANVAS_HEIGHT / rect.height;
+  return {
+    x: (event.clientX - rect.left) * scaleX,
+    y: (event.clientY - rect.top) * scaleY,
+  };
+}
 
 export default function GameCanvas({ level, status, onScoreChange, onLevelComplete }) {
   const canvasRef = useRef(null);
@@ -15,34 +24,34 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    const input = createInputController();
-    input.attach();
-
     let animationId = 0;
-    let lastTime = performance.now();
 
     const frame = (now) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      if (statusRef.current === 'playing') {
-        updateGameState(stateRef.current, dt, input.getDirection(), {
-          onScoreChange,
-          onLevelComplete,
-        });
-      }
-
-      renderGame(ctx, stateRef.current);
+      renderGame(ctx, stateRef.current, now);
       animationId = requestAnimationFrame(frame);
     };
 
     animationId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(animationId);
+  }, [level]);
 
-    return () => {
-      cancelAnimationFrame(animationId);
-      input.detach();
-    };
-  }, [level, onScoreChange, onLevelComplete]);
+  const handlePointerMove = (event) => {
+    if (statusRef.current !== 'playing') return;
+    const canvas = canvasRef.current;
+    const { x, y } = getCanvasCoords(canvas, event);
+    const overNode = handleBoardHover(stateRef.current, x, y);
+    canvas.style.cursor = overNode ? 'pointer' : 'default';
+  };
+
+  const handlePointerDown = (event) => {
+    if (statusRef.current !== 'playing') return;
+    const canvas = canvasRef.current;
+    const { x, y } = getCanvasCoords(canvas, event);
+    handleBoardClick(stateRef.current, x, y, {
+      onScoreChange,
+      onLevelComplete,
+    });
+  };
 
   return (
     <canvas
@@ -50,6 +59,8 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
       width={CANVAS_WIDTH}
       height={CANVAS_HEIGHT}
       className="game-canvas"
+      onPointerMove={handlePointerMove}
+      onPointerDown={handlePointerDown}
     />
   );
 }
