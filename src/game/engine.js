@@ -53,13 +53,25 @@ function activateNode(state, target, callbacks) {
     state.score += 100;
     spawnRipple(state, target.x, target.y, '#f5d77f');
     callbacks.onScoreChange(state.score);
+    callbacks.onProgressChange?.(state.connections.size, state.guides.length, key);
+    callbacks.onFeedback?.('correct', 'Correct seam matched!');
 
     if (state.connections.size === state.guides.length) {
       state.completed = true;
       callbacks.onLevelComplete();
     }
+  } else if (!guideExists) {
+    state.invalidLinks.push({
+      from: state.selectedNodeId,
+      to: target.id,
+      startTime: performance.now(),
+      duration: 550,
+    });
+    spawnRipple(state, target.x, target.y, '#f87171');
+    callbacks.onFeedback?.('incorrect', 'Incorrect link — follow the target pattern.');
   } else {
     spawnRipple(state, target.x, target.y, '#6ee7b7');
+    callbacks.onFeedback?.('info', 'Seam already connected.');
   }
 
   state.selectedNodeId = target.id;
@@ -365,6 +377,25 @@ function drawConnections(ctx, state, time) {
     if (!a || !b) continue;
     const progress = Math.min(1, Math.max(0, (time - thread.startTime) / thread.duration));
     drawSilkSeam(ctx, a, b, progress, time, false);
+  }
+
+  // Brief feedback flash for incorrect connection attempts
+  state.invalidLinks = state.invalidLinks.filter((link) => time - link.startTime < link.duration);
+  for (const link of state.invalidLinks) {
+    const a = getNodeById(state, link.from);
+    const b = getNodeById(state, link.to);
+    if (!a || !b) continue;
+    const t = (time - link.startTime) / link.duration;
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Live preview thread from selected node to hovered node or pointer

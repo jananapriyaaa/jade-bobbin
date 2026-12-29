@@ -18,7 +18,14 @@ function getCanvasCoords(canvas, event) {
   };
 }
 
-export default function GameCanvas({ level, status, onScoreChange, onLevelComplete }) {
+export default function GameCanvas({
+  level,
+  status,
+  onScoreChange,
+  onLevelComplete,
+  onProgressChange,
+  onFeedback,
+}) {
   const canvasRef = useRef(null);
   const stateRef = useRef(createInitialGameState(level));
   const statusRef = useRef(status);
@@ -47,12 +54,14 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
       handleBoardKeyDown(stateRef.current, event, {
         onScoreChange,
         onLevelComplete,
+        onProgressChange,
+        onFeedback,
       });
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onScoreChange, onLevelComplete]);
+  }, [onScoreChange, onLevelComplete, onProgressChange, onFeedback]);
 
   const handlePointerMove = (event) => {
     if (statusRef.current !== 'playing') return;
@@ -69,6 +78,8 @@ export default function GameCanvas({ level, status, onScoreChange, onLevelComple
     handleBoardClick(stateRef.current, x, y, {
       onScoreChange,
       onLevelComplete,
+      onProgressChange,
+      onFeedback,
     });
   };
 

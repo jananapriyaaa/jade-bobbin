@@ -3,7 +3,9 @@ import GameCanvas from './components/GameCanvas.jsx';
 import HUD from './components/HUD.jsx';
 import Controls from './components/Controls.jsx';
 import MainMenu from './components/MainMenu.jsx';
+import TargetPreview from './components/TargetPreview.jsx';
 import { LEVELS } from './levels/levels.js';
+import { makeEdgeKey } from './game/state.js';
 import './App.css';
 
 export default function App() {
@@ -12,6 +14,8 @@ export default function App() {
   const [levelIndex, setLevelIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [runId, setRunId] = useState(0);
+  const [matchedKeys, setMatchedKeys] = useState(() => new Set());
+  const [feedback, setFeedback] = useState({ type: 'idle', message: '' });
   const [settings, setSettings] = useState({
     sfx: true,
     music: true,
@@ -20,12 +24,18 @@ export default function App() {
 
   const currentLevel = LEVELS[levelIndex];
 
+  const resetBoardMeta = useCallback(() => {
+    setMatchedKeys(new Set());
+    setFeedback({ type: 'idle', message: '' });
+  }, []);
+
   const handleStartFromMenu = useCallback(() => {
     setScore(0);
+    resetBoardMeta();
     setRunId((id) => id + 1);
     setStatus('playing');
     setScreen('game');
-  }, []);
+  }, [resetBoardMeta]);
 
   const handleReturnToMenu = useCallback(() => {
     setStatus('idle');
@@ -42,26 +52,41 @@ export default function App() {
 
   const handleRestart = useCallback(() => {
     setScore(0);
+    resetBoardMeta();
     setRunId((id) => id + 1);
     setStatus('playing');
-  }, []);
+  }, [resetBoardMeta]);
 
   const handleScoreChange = useCallback((nextScore) => {
     setScore(nextScore);
   }, []);
 
+  const handleProgressChange = useCallback((_matchedCount, _total, edgeKey) => {
+    setMatchedKeys((prev) => {
+      const next = new Set(prev);
+      if (edgeKey) next.add(edgeKey);
+      return next;
+    });
+  }, []);
+
+  const handleFeedback = useCallback((type, message) => {
+    setFeedback({ type, message });
+  }, []);
+
   const handleLevelComplete = useCallback(() => {
     if (levelIndex + 1 < LEVELS.length) {
       setLevelIndex((idx) => idx + 1);
+      resetBoardMeta();
       setRunId((id) => id + 1);
     } else {
       setStatus('won');
     }
-  }, [levelIndex]);
+  }, [levelIndex, resetBoardMeta]);
 
   const handleSelectLevel = useCallback((idx, startImmediately = false) => {
     setLevelIndex(idx);
     setScore(0);
+    resetBoardMeta();
     setRunId((id) => id + 1);
     if (startImmediately) {
       setStatus('playing');
@@ -69,7 +94,7 @@ export default function App() {
     } else {
       setStatus('idle');
     }
-  }, []);
+  }, [resetBoardMeta]);
 
   const handleUpdateSettings = useCallback((partial) => {
     setSettings((prev) => ({ ...prev, ...partial }));
@@ -105,6 +130,12 @@ export default function App() {
             status={status}
           />
 
+          <TargetPreview
+            level={currentLevel}
+            matchedKeys={matchedKeys}
+            feedback={feedback}
+          />
+
           <div className="canvas-frame">
             <GameCanvas
               key={`${levelIndex}-${runId}`}
@@ -112,6 +143,8 @@ export default function App() {
               status={status}
               onScoreChange={handleScoreChange}
               onLevelComplete={handleLevelComplete}
+              onProgressChange={handleProgressChange}
+              onFeedback={handleFeedback}
             />
 
             {status !== 'playing' && (
